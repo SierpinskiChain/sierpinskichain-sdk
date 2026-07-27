@@ -351,6 +351,31 @@ export class SierpinskiClient {
         this.#escrowWs = null;
         this.#escrowHandlers.clear();
     }
+    // ── Multi-Sig ────────────────────────────────────────────────────────────────
+    async createMultisig(params) {
+        return this.rpc("createMultisig", params);
+    }
+    async getMultisigAccount(account_id) {
+        return this.rpc("getMultisigAccount", { account_id });
+    }
+    async proposeMultisigTx(params) {
+        return this.rpc("proposeMultisigTx", params);
+    }
+    async approveMultisigTx(params) {
+        return this.rpc("approveMultisigTx", params);
+    }
+    async executeMultisigTx(params) {
+        return this.rpc("executeMultisigTx", params);
+    }
+    async getMultisigPendingTxs(params) {
+        return this.rpc("getMultisigPendingTxs", params);
+    }
+    async cancelMultisigTx(params) {
+        return this.rpc("cancelMultisigTx", params);
+    }
+    async revokeMultisigApproval(params) {
+        return this.rpc("revokeMultisigApproval", params);
+    }
     get wsConnected() {
         return this.#wsReady;
     }

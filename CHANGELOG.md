@@ -4,6 +4,24 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
 ## Unreleased
 
+## 0.2.2 - 2026-07-28
+
+### Added
+- Multi-sig (MultiSig) RPC methods on `SierpinskiClient`:
+  - `createMultisig(signers, threshold)` — create m-of-n vault
+  - `getMultisigAccount(account_id)` — fetch account with signers
+  - `getMultisigPendingTxs(account_id)` — list pending proposals
+  - `proposeMultisigTx(account_id, type, data)` — propose a transaction
+  - `approveMultisigTx(account_id, tx_id)` — approve a pending tx
+  - `executeMultisigTx(account_id, tx_id)` — execute when threshold met
+  - `cancelMultisigTx(account_id, tx_id)` — cancel a proposal
+  - `revokeMultisigApproval(account_id, tx_id)` — remove an approval
+- 18 new types exported: `ProposalType`, `ProposalStatus`, `MultisigAccount`,
+  `MultisigPendingTx`, `MultisigSigner`, `CreateMultisigParams/Result`,
+  `ProposeMultisigTxParams/Result`, `ApproveMultisigTxParams/Result`,
+  `ExecuteMultisigTxParams/Result`, `CancelMultisigTxParams`,
+  `RevokeMultisigApprovalParams`, `MultisigActionResult`
+
 ## 0.1.6 - 2026-05-19
 
 ### Added

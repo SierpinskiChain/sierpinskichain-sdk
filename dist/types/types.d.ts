@@ -160,4 +160,79 @@ export interface EscrowEventFilter {
     escrowId?: bigint;
     status?: EscrowStatus;
 }
+export type ProposalType = "transfer" | "mint" | "burn" | "freeze" | "unfreeze" | "add_signer" | "remove_signer" | "change_threshold";
+export type ProposalStatus = "pending" | "executed" | "cancelled" | "expired";
+export interface MultisigSigner {
+    index: number;
+    address: string;
+}
+export interface MultisigAccount {
+    id: number;
+    signers: MultisigSigner[];
+    signer_addresses: string[];
+    signer_count: number;
+    threshold: number;
+    nonce: number;
+}
+export interface MultisigPendingTx {
+    id: number;
+    account_id: number;
+    proposal_type: ProposalType;
+    data: string;
+    approvals: number[];
+    proposer_index: number;
+    created_at: number;
+    expires_at: number;
+    status: ProposalStatus;
+}
+export interface CreateMultisigParams {
+    signers: string[];
+    threshold: number;
+}
+export interface CreateMultisigResult {
+    accepted: boolean;
+    account_id: number;
+}
+export interface ProposeMultisigTxParams {
+    account_id: number;
+    proposal_type: ProposalType;
+    data_b64: string;
+}
+export interface ProposeMultisigTxResult {
+    accepted: boolean;
+    tx_id: number;
+}
+export interface ApproveMultisigTxParams {
+    account_id: number;
+    tx_id: number;
+}
+export interface ApproveMultisigTxResult {
+    accepted: boolean;
+    threshold_met: boolean;
+}
+export interface ExecuteMultisigTxParams {
+    account_id: number;
+    tx_id: number;
+}
+export interface ExecuteMultisigTxResult {
+    accepted: boolean;
+    account_id: number;
+    tx_id: number;
+}
+export interface GetMultisigPendingTxsParams {
+    account_id: number;
+}
+export interface CancelMultisigTxParams {
+    account_id: number;
+    tx_id: number;
+}
+export interface RevokeMultisigApprovalParams {
+    account_id: number;
+    tx_id: number;
+}
+export interface MultisigActionResult {
+    accepted: boolean;
+    account_id: number;
+    tx_id: number;
+}
 //# sourceMappingURL=types.d.ts.map

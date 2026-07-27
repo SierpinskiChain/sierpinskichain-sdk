@@ -4,7 +4,7 @@
  * HTTP: plain fetch() for queries (Bun + Node 18+ compatible).
  * WebSocket: optional; auto-reconnects on disconnect.
  */
-import type { SierpinskiClientConfig, NodeInfo, Block, Transaction, BalanceResult, SendTxResult, NodeEvent, EventHandler, UnsubscribeFn, SubscriptionTopic, CreateEscrowParams, EscrowActionParams, ResolveDisputeParams, GetEscrowParams, EscrowRecord, EscrowMutationResult, EscrowEvent, EscrowEventFilter, SignedTx } from "./types.js";
+import type { SierpinskiClientConfig, NodeInfo, Block, Transaction, BalanceResult, SendTxResult, NodeEvent, EventHandler, UnsubscribeFn, SubscriptionTopic, CreateEscrowParams, EscrowActionParams, ResolveDisputeParams, GetEscrowParams, EscrowRecord, EscrowMutationResult, EscrowEvent, EscrowEventFilter, SignedTx, CreateMultisigParams, CreateMultisigResult, MultisigAccount, ProposeMultisigTxParams, ProposeMultisigTxResult, ApproveMultisigTxParams, ApproveMultisigTxResult, ExecuteMultisigTxParams, ExecuteMultisigTxResult, GetMultisigPendingTxsParams, MultisigPendingTx, CancelMultisigTxParams, RevokeMultisigApprovalParams, MultisigActionResult } from "./types.js";
 export declare class RpcResponseError extends Error {
     readonly code: number;
     readonly data?: unknown;
@@ -50,6 +50,14 @@ export declare class SierpinskiClient {
     subscribe<T extends NodeEvent>(topic: SubscriptionTopic, handler: EventHandler<T>): UnsubscribeFn;
     /** Disconnect WebSocket and cancel reconnect timer. */
     disconnect(): void;
+    createMultisig(params: CreateMultisigParams): Promise<CreateMultisigResult>;
+    getMultisigAccount(account_id: number): Promise<MultisigAccount>;
+    proposeMultisigTx(params: ProposeMultisigTxParams): Promise<ProposeMultisigTxResult>;
+    approveMultisigTx(params: ApproveMultisigTxParams): Promise<ApproveMultisigTxResult>;
+    executeMultisigTx(params: ExecuteMultisigTxParams): Promise<ExecuteMultisigTxResult>;
+    getMultisigPendingTxs(params: GetMultisigPendingTxsParams): Promise<MultisigPendingTx[]>;
+    cancelMultisigTx(params: CancelMultisigTxParams): Promise<MultisigActionResult>;
+    revokeMultisigApproval(params: RevokeMultisigApprovalParams): Promise<MultisigActionResult>;
     get wsConnected(): boolean;
 }
 //# sourceMappingURL=client.d.ts.map
