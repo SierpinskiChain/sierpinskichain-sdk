@@ -108,3 +108,6 @@ export type {
   InferParams,
   InferResult,
 } from "./ai.js";
+export { TokenClient, tokenClient } from "./token.js";
+export type { TokenInfo } from "./token.js";
+export { KvStore } from "./kv.js";

@@ -267,6 +267,73 @@ export class SierpinskiClient {
     return this.#rpc<T>(method, withDefaultCallerPrincipal(params));
   }
 
+  // ── General RPC convenience methods ─────────────────────────────────────
+
+  /** Get the chain ID (e.g. "spr:mainnet", "spr:testnet"). */
+  async chainId(): Promise<string> {
+    return this.rpc<string>("spc_chainId");
+  }
+
+  /** Get current block height. */
+  async blockNumber(): Promise<number> {
+    return this.rpc<number>("spc_blockNumber");
+  }
+
+  /** Get all token balances for an address. */
+  async getBalances(address: string): Promise<
+    Array<{
+      address: string;
+      name: string;
+      symbol: string;
+      balance: string;
+      decimals: number;
+    }>
+  > {
+    return this.rpc("spc_getBalances", { address });
+  }
+
+  /** Get all transactions for an address. */
+  async getAccountTransactions(address: string): Promise<
+    Array<{
+      hash: string;
+      from: string;
+      to: string;
+      amount: string;
+      token: string;
+      timestamp: number;
+      status: string;
+      finalityLevel: number;
+      fee: string;
+    }>
+  > {
+    return this.rpc("spc_getAccountTransactions", { address });
+  }
+
+  /** Get registered .sp names for an address. */
+  async getSpNames(address: string): Promise<
+    Array<{
+      name: string;
+      owner: string;
+      registeredAt: string;
+      expiresAt: string;
+    }>
+  > {
+    return this.rpc("spc_getNames", { address });
+  }
+
+  /** Get SBTs for an address. */
+  async getSbts(address: string): Promise<
+    Array<{
+      sbt_id: number;
+      type: string;
+      issuer: string;
+      level: string;
+      expires_at: number;
+    }>
+  > {
+    return this.rpc("spc_getSBTs", { address });
+  }
+
   // ── Escrow RPC wrappers ────────────────────────────────────────────────
 
   async createEscrow(params: CreateEscrowParams): Promise<EscrowMutationResult> {
