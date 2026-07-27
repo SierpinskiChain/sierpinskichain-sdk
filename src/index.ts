@@ -36,6 +36,23 @@ export type {
   EscrowMutationResult,
   EscrowEvent,
   EscrowEventFilter,
+  ProposalType,
+  ProposalStatus,
+  MultisigSigner,
+  MultisigAccount,
+  MultisigPendingTx,
+  CreateMultisigParams,
+  CreateMultisigResult,
+  ProposeMultisigTxParams,
+  ProposeMultisigTxResult,
+  ApproveMultisigTxParams,
+  ApproveMultisigTxResult,
+  ExecuteMultisigTxParams,
+  ExecuteMultisigTxResult,
+  GetMultisigPendingTxsParams,
+  CancelMultisigTxParams,
+  RevokeMultisigApprovalParams,
+  MultisigActionResult,
 } from "./types.js";
 export type { HdKey } from "./wallet.js";
 export type { SignedTx as WalletSignedTx } from "./wallet.js";

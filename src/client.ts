@@ -26,6 +26,20 @@ import type {
   EscrowEvent,
   EscrowEventFilter,
   SignedTx,
+  CreateMultisigParams,
+  CreateMultisigResult,
+  MultisigAccount,
+  ProposeMultisigTxParams,
+  ProposeMultisigTxResult,
+  ApproveMultisigTxParams,
+  ApproveMultisigTxResult,
+  ExecuteMultisigTxParams,
+  ExecuteMultisigTxResult,
+  GetMultisigPendingTxsParams,
+  MultisigPendingTx,
+  CancelMultisigTxParams,
+  RevokeMultisigApprovalParams,
+  MultisigActionResult,
 } from "./types.js";
 
 export class RpcResponseError extends Error {
@@ -443,6 +457,40 @@ export class SierpinskiClient {
     this.#escrowWs?.close();
     this.#escrowWs = null;
     this.#escrowHandlers.clear();
+  }
+
+  // ── Multi-Sig ────────────────────────────────────────────────────────────────
+
+  async createMultisig(params: CreateMultisigParams): Promise<CreateMultisigResult> {
+    return this.rpc("createMultisig", params);
+  }
+
+  async getMultisigAccount(account_id: number): Promise<MultisigAccount> {
+    return this.rpc("getMultisigAccount", { account_id });
+  }
+
+  async proposeMultisigTx(params: ProposeMultisigTxParams): Promise<ProposeMultisigTxResult> {
+    return this.rpc("proposeMultisigTx", params);
+  }
+
+  async approveMultisigTx(params: ApproveMultisigTxParams): Promise<ApproveMultisigTxResult> {
+    return this.rpc("approveMultisigTx", params);
+  }
+
+  async executeMultisigTx(params: ExecuteMultisigTxParams): Promise<ExecuteMultisigTxResult> {
+    return this.rpc("executeMultisigTx", params);
+  }
+
+  async getMultisigPendingTxs(params: GetMultisigPendingTxsParams): Promise<MultisigPendingTx[]> {
+    return this.rpc("getMultisigPendingTxs", params);
+  }
+
+  async cancelMultisigTx(params: CancelMultisigTxParams): Promise<MultisigActionResult> {
+    return this.rpc("cancelMultisigTx", params);
+  }
+
+  async revokeMultisigApproval(params: RevokeMultisigApprovalParams): Promise<MultisigActionResult> {
+    return this.rpc("revokeMultisigApproval", params);
   }
 
   get wsConnected(): boolean {
