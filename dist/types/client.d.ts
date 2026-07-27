@@ -38,6 +38,45 @@ export declare class SierpinskiClient {
     sendTransaction(tx: SignedTx): Promise<SendTxResult>;
     /** Generic JSON-RPC call for SDK extension packages. */
     rpc<T>(method: string, params?: unknown): Promise<T>;
+    /** Get the chain ID (e.g. "spr:mainnet", "spr:testnet"). */
+    chainId(): Promise<string>;
+    /** Get current block height. */
+    blockNumber(): Promise<number>;
+    /** Get all token balances for an address. */
+    getBalances(address: string): Promise<Array<{
+        address: string;
+        name: string;
+        symbol: string;
+        balance: string;
+        decimals: number;
+    }>>;
+    /** Get all transactions for an address. */
+    getAccountTransactions(address: string): Promise<Array<{
+        hash: string;
+        from: string;
+        to: string;
+        amount: string;
+        token: string;
+        timestamp: number;
+        status: string;
+        finalityLevel: number;
+        fee: string;
+    }>>;
+    /** Get registered .sp names for an address. */
+    getSpNames(address: string): Promise<Array<{
+        name: string;
+        owner: string;
+        registeredAt: string;
+        expiresAt: string;
+    }>>;
+    /** Get SBTs for an address. */
+    getSbts(address: string): Promise<Array<{
+        sbt_id: number;
+        type: string;
+        issuer: string;
+        level: string;
+        expires_at: number;
+    }>>;
     createEscrow(params: CreateEscrowParams): Promise<EscrowMutationResult>;
     fundEscrow(params: EscrowActionParams): Promise<EscrowMutationResult>;
     releaseEscrow(params: EscrowActionParams): Promise<EscrowMutationResult>;

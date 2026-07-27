@@ -184,6 +184,31 @@ export class SierpinskiClient {
     rpc(method, params) {
         return this.#rpc(method, withDefaultCallerPrincipal(params));
     }
+    // ── General RPC convenience methods ─────────────────────────────────────
+    /** Get the chain ID (e.g. "spr:mainnet", "spr:testnet"). */
+    async chainId() {
+        return this.rpc("spc_chainId");
+    }
+    /** Get current block height. */
+    async blockNumber() {
+        return this.rpc("spc_blockNumber");
+    }
+    /** Get all token balances for an address. */
+    async getBalances(address) {
+        return this.rpc("spc_getBalances", { address });
+    }
+    /** Get all transactions for an address. */
+    async getAccountTransactions(address) {
+        return this.rpc("spc_getAccountTransactions", { address });
+    }
+    /** Get registered .sp names for an address. */
+    async getSpNames(address) {
+        return this.rpc("spc_getNames", { address });
+    }
+    /** Get SBTs for an address. */
+    async getSbts(address) {
+        return this.rpc("spc_getSBTs", { address });
+    }
     // ── Escrow RPC wrappers ────────────────────────────────────────────────
     async createEscrow(params) {
         const raw = await this.#rpc("createEscrow", {

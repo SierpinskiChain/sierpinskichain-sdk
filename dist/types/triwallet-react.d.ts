@@ -22,7 +22,7 @@ interface TriWalletContextValue extends TriWalletState {
 export interface TriWalletProviderProps {
     children: ReactNode;
 }
-export declare function TriWalletProvider({ children }: TriWalletProviderProps): import("react/jsx-runtime").JSX.Element;
+export declare function TriWalletProvider({ children }: TriWalletProviderProps): import("react").JSX.Element;
 export declare function useTriWalletContext(): TriWalletContextValue;
 export declare function useTriWallet(): TriWalletState;
 export declare function TriWalletListener(): null;

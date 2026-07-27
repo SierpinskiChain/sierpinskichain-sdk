@@ -3,4 +3,6 @@ export { HdWallet } from "./wallet.js";
 export { ContractClient } from "./contract.js";
 export { StorageClient } from "./storage.js";
 export { AiClient } from "./ai.js";
+export { TokenClient, tokenClient } from "./token.js";
+export { KvStore } from "./kv.js";
 //# sourceMappingURL=index.js.map

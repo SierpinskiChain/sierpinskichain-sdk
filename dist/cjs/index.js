@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AiClient = exports.StorageClient = exports.ContractClient = exports.HdWallet = exports.RpcNetworkError = exports.RpcHttpError = exports.RpcResponseError = exports.SierpinskiClient = void 0;
+exports.KvStore = exports.tokenClient = exports.TokenClient = exports.AiClient = exports.StorageClient = exports.ContractClient = exports.HdWallet = exports.RpcNetworkError = exports.RpcHttpError = exports.RpcResponseError = exports.SierpinskiClient = void 0;
 var client_js_1 = require("./client.js");
 Object.defineProperty(exports, "SierpinskiClient", { enumerable: true, get: function () { return client_js_1.SierpinskiClient; } });
 Object.defineProperty(exports, "RpcResponseError", { enumerable: true, get: function () { return client_js_1.RpcResponseError; } });
@@ -14,4 +14,9 @@ var storage_js_1 = require("./storage.js");
 Object.defineProperty(exports, "StorageClient", { enumerable: true, get: function () { return storage_js_1.StorageClient; } });
 var ai_js_1 = require("./ai.js");
 Object.defineProperty(exports, "AiClient", { enumerable: true, get: function () { return ai_js_1.AiClient; } });
+var token_js_1 = require("./token.js");
+Object.defineProperty(exports, "TokenClient", { enumerable: true, get: function () { return token_js_1.TokenClient; } });
+Object.defineProperty(exports, "tokenClient", { enumerable: true, get: function () { return token_js_1.tokenClient; } });
+var kv_js_1 = require("./kv.js");
+Object.defineProperty(exports, "KvStore", { enumerable: true, get: function () { return kv_js_1.KvStore; } });
 //# sourceMappingURL=index.js.map
