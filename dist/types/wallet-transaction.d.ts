@@ -21,4 +21,14 @@ export declare function signTransaction(key: HdKey, from: string, to: string, am
 export declare function verifyTransaction(tx: SignedTx): boolean;
 export declare function toHex(bytes: Uint8Array): string;
 export declare function fromHex(hex: string): Uint8Array;
+export interface SignedContractCall {
+    caller_pubkey: string;
+    caller_signature: string;
+    caller_ts_ms: number;
+    caller_nonce: number;
+}
+/** Build the signing message: Blake3(contract_sp || method || args || ts LE u64 || nonce LE u64) */
+export declare function contractCallSigningBytes(contractSp: string, method: string, args: string, timestampMs: number, nonce: number): Uint8Array;
+/** Sign a contract call. Returns the auth params to attach to the RPC request. */
+export declare function signContractCall(key: HdKey, contractSp: string, method: string, args: string, nonce: number): SignedContractCall;
 //# sourceMappingURL=wallet-transaction.d.ts.map

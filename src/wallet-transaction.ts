@@ -4,6 +4,7 @@
  */
 import { sign, toPublicKeyBytes, verify } from "./wallet-slip0010.js";
 import type { HdKey } from "./wallet-slip0010.js";
+import { blake3 } from "@noble/hashes/blake3";
 
 export interface SignedTx {
   /** Sender .sp address */
@@ -78,4 +79,61 @@ export function fromHex(hex: string): Uint8Array {
     bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
   return bytes;
+}
+
+// ── Contract call signing ──────────────────────────────────────────────────
+
+export interface SignedContractCall {
+  caller_pubkey: string;
+  caller_signature: string;
+  caller_ts_ms: number;
+  caller_nonce: number;
+}
+
+/** Build the signing message: Blake3(contract_sp || method || args || ts LE u64 || nonce LE u64) */
+export function contractCallSigningBytes(
+  contractSp: string,
+  method: string,
+  args: string,
+  timestampMs: number,
+  nonce: number,
+): Uint8Array {
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [
+    enc.encode(contractSp),
+    enc.encode(method),
+    enc.encode(args),
+  ];
+  const tsBuf = new Uint8Array(8);
+  new DataView(tsBuf.buffer).setBigUint64(0, BigInt(timestampMs), true);
+  parts.push(tsBuf);
+  const nonceBuf = new Uint8Array(8);
+  new DataView(nonceBuf.buffer).setBigUint64(0, BigInt(nonce), true);
+  parts.push(nonceBuf);
+
+  const totalLen = parts.reduce((s, p) => s + p.length, 0);
+  const msg = new Uint8Array(totalLen);
+  let off = 0;
+  for (const p of parts) { msg.set(p, off); off += p.length; }
+  return blake3(msg);
+}
+
+/** Sign a contract call. Returns the auth params to attach to the RPC request. */
+export function signContractCall(
+  key: HdKey,
+  contractSp: string,
+  method: string,
+  args: string,
+  nonce: number,
+): SignedContractCall {
+  const ts = Date.now();
+  const msg = contractCallSigningBytes(contractSp, method, args, ts, nonce);
+  const sig = sign(key, msg);
+  const pub = toPublicKeyBytes(key);
+  return {
+    caller_pubkey: toHex(pub),
+    caller_signature: toHex(sig),
+    caller_ts_ms: ts,
+    caller_nonce: nonce,
+  };
 }

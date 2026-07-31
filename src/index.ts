@@ -111,3 +111,5 @@ export type {
 export { TokenClient, tokenClient } from "./token.js";
 export type { TokenInfo } from "./token.js";
 export { KvStore } from "./kv.js";
+export { signContractCall, contractCallSigningBytes } from "./wallet-transaction.js";
+export type { SignedContractCall } from "./wallet-transaction.js";
