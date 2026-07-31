@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.contractCallSigningBytes = exports.signContractCall = exports.KvStore = exports.tokenClient = exports.TokenClient = exports.AiClient = exports.StorageClient = exports.ContractClient = exports.HdWallet = exports.RpcNetworkError = exports.RpcHttpError = exports.RpcResponseError = exports.SierpinskiClient = void 0;
+exports.contractCallSigningMessage = exports.signContractCallWithWallet = exports.signContractCall = exports.KvStore = exports.tokenClient = exports.TokenClient = exports.AiClient = exports.StorageClient = exports.ContractClient = exports.HdWallet = exports.RpcNetworkError = exports.RpcHttpError = exports.RpcResponseError = exports.SierpinskiClient = void 0;
 var client_js_1 = require("./client.js");
 Object.defineProperty(exports, "SierpinskiClient", { enumerable: true, get: function () { return client_js_1.SierpinskiClient; } });
 Object.defineProperty(exports, "RpcResponseError", { enumerable: true, get: function () { return client_js_1.RpcResponseError; } });
@@ -21,5 +21,6 @@ var kv_js_1 = require("./kv.js");
 Object.defineProperty(exports, "KvStore", { enumerable: true, get: function () { return kv_js_1.KvStore; } });
 var wallet_transaction_js_1 = require("./wallet-transaction.js");
 Object.defineProperty(exports, "signContractCall", { enumerable: true, get: function () { return wallet_transaction_js_1.signContractCall; } });
-Object.defineProperty(exports, "contractCallSigningBytes", { enumerable: true, get: function () { return wallet_transaction_js_1.contractCallSigningBytes; } });
+Object.defineProperty(exports, "signContractCallWithWallet", { enumerable: true, get: function () { return wallet_transaction_js_1.signContractCallWithWallet; } });
+Object.defineProperty(exports, "contractCallSigningMessage", { enumerable: true, get: function () { return wallet_transaction_js_1.contractCallSigningMessage; } });
 //# sourceMappingURL=index.js.map

@@ -3,7 +3,6 @@
  * All hex strings are lowercase.
  */
 import { sign, toPublicKeyBytes, verify } from "./wallet-slip0010.js";
-import { blake3 } from "@noble/hashes/blake3";
 /** The bytes that are signed: from(15) + to(15) + amount(8 LE) + nonce(8 LE) */
 export function signingBytes(from, to, amount, nonce) {
     const buf = new Uint8Array(46);
@@ -54,38 +53,34 @@ export function fromHex(hex) {
     }
     return bytes;
 }
-/** Build the signing message: Blake3(contract_sp || method || args || ts LE u64 || nonce LE u64) */
-export function contractCallSigningBytes(contractSp, method, args, timestampMs, nonce) {
-    const enc = new TextEncoder();
-    const parts = [
-        enc.encode(contractSp),
-        enc.encode(method),
-        enc.encode(args),
-    ];
-    const tsBuf = new Uint8Array(8);
-    new DataView(tsBuf.buffer).setBigUint64(0, BigInt(timestampMs), true);
-    parts.push(tsBuf);
-    const nonceBuf = new Uint8Array(8);
-    new DataView(nonceBuf.buffer).setBigUint64(0, BigInt(nonce), true);
-    parts.push(nonceBuf);
-    const totalLen = parts.reduce((s, p) => s + p.length, 0);
-    const msg = new Uint8Array(totalLen);
-    let off = 0;
-    for (const p of parts) {
-        msg.set(p, off);
-        off += p.length;
-    }
-    return blake3(msg);
+/** Build the signing message string: "{contract_sp}|{method}|{args}|{timestamp_ms}|{nonce}" */
+export function contractCallSigningMessage(contractSp, method, args, timestampMs, nonce) {
+    return contractSp + "|" + method + "|" + args + "|" + timestampMs + "|" + nonce;
 }
-/** Sign a contract call. Returns the auth params to attach to the RPC request. */
+/** Sign a contract call with an HdKey. Returns the auth params to attach to the RPC request. */
 export function signContractCall(key, contractSp, method, args, nonce) {
     const ts = Date.now();
-    const msg = contractCallSigningBytes(contractSp, method, args, ts, nonce);
-    const sig = sign(key, msg);
+    const msg = contractCallSigningMessage(contractSp, method, args, ts, nonce);
+    const sig = sign(key, new TextEncoder().encode(msg));
     const pub = toPublicKeyBytes(key);
     return {
         caller_pubkey: toHex(pub),
         caller_signature: toHex(sig),
+        caller_ts_ms: ts,
+        caller_nonce: nonce,
+    };
+}
+/**
+ * Sign a contract call using a string signing function (e.g. TriWallet signMessage).
+ * The signFn receives the message string and returns a hex-encoded signature.
+ */
+export async function signContractCallWithWallet(signFn, pubkeyHex, contractSp, method, args, nonce) {
+    const ts = Date.now();
+    const msg = contractCallSigningMessage(contractSp, method, args, ts, nonce);
+    const sigHex = await signFn(msg);
+    return {
+        caller_pubkey: pubkeyHex,
+        caller_signature: sigHex.startsWith("0x") ? sigHex.slice(2) : sigHex,
         caller_ts_ms: ts,
         caller_nonce: nonce,
     };

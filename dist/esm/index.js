@@ -5,5 +5,5 @@ export { StorageClient } from "./storage.js";
 export { AiClient } from "./ai.js";
 export { TokenClient, tokenClient } from "./token.js";
 export { KvStore } from "./kv.js";
-export { signContractCall, contractCallSigningBytes } from "./wallet-transaction.js";
+export { signContractCall, signContractCallWithWallet, contractCallSigningMessage } from "./wallet-transaction.js";
 //# sourceMappingURL=index.js.map

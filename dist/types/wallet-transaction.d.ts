@@ -27,8 +27,13 @@ export interface SignedContractCall {
     caller_ts_ms: number;
     caller_nonce: number;
 }
-/** Build the signing message: Blake3(contract_sp || method || args || ts LE u64 || nonce LE u64) */
-export declare function contractCallSigningBytes(contractSp: string, method: string, args: string, timestampMs: number, nonce: number): Uint8Array;
-/** Sign a contract call. Returns the auth params to attach to the RPC request. */
+/** Build the signing message string: "{contract_sp}|{method}|{args}|{timestamp_ms}|{nonce}" */
+export declare function contractCallSigningMessage(contractSp: string, method: string, args: string, timestampMs: number, nonce: number): string;
+/** Sign a contract call with an HdKey. Returns the auth params to attach to the RPC request. */
 export declare function signContractCall(key: HdKey, contractSp: string, method: string, args: string, nonce: number): SignedContractCall;
+/**
+ * Sign a contract call using a string signing function (e.g. TriWallet signMessage).
+ * The signFn receives the message string and returns a hex-encoded signature.
+ */
+export declare function signContractCallWithWallet(signFn: (message: string) => Promise<string>, pubkeyHex: string, contractSp: string, method: string, args: string, nonce: number): Promise<SignedContractCall>;
 //# sourceMappingURL=wallet-transaction.d.ts.map

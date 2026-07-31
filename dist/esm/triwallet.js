@@ -96,7 +96,18 @@ export function connectTriWallet(walletUrl = TRIWALLET_URL) {
     return connectToTriWallet(walletUrl, "spc_requestAccounts");
 }
 export function signMessageWithTriWallet(message, walletUrl = TRIWALLET_URL) {
-    return connectToTriWallet(walletUrl, "spc_signMessage", [message]);
+    return connectToTriWallet(walletUrl, "spc_signMessage", [message]).then((raw) => {
+        if (typeof raw === "string") {
+            try {
+                const parsed = JSON.parse(raw);
+                return parsed;
+            }
+            catch { /* old format */
+                return { signature: raw, pubkey: "" };
+            }
+        }
+        return raw;
+    });
 }
 export function sendTransactionViaTriWallet(params, walletUrl = TRIWALLET_URL) {
     return connectToTriWallet(walletUrl, "spc_sendTransaction", [params]);

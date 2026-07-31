@@ -157,11 +157,21 @@ export function connectTriWallet(walletUrl = TRIWALLET_URL): Promise<string[]> {
   return connectToTriWallet(walletUrl, "spc_requestAccounts") as Promise<string[]>;
 }
 
+export interface TriWalletSignResult {
+  signature: string;  // hex, with or without 0x prefix
+  pubkey: string;     // hex, with or without 0x prefix
+}
+
 export function signMessageWithTriWallet(
   message: string,
   walletUrl = TRIWALLET_URL,
-): Promise<string> {
-  return connectToTriWallet(walletUrl, "spc_signMessage", [message]) as Promise<string>;
+): Promise<TriWalletSignResult> {
+  return connectToTriWallet(walletUrl, "spc_signMessage", [message]).then((raw) => {
+    if (typeof raw === "string") {
+      try { const parsed = JSON.parse(raw); return parsed as TriWalletSignResult; } catch { /* old format */ return { signature: raw, pubkey: "" }; }
+    }
+    return raw as TriWalletSignResult;
+  });
 }
 
 export function sendTransactionViaTriWallet(

@@ -34,7 +34,11 @@ export declare const TRIWALLET_URL = "https://triwallet.sierpinskichain.com";
 export declare function listenForWalletResponses(): void;
 export declare function connectToTriWallet(triWalletUrl: string, method: DappMethod, params?: unknown[], origin?: string): Promise<unknown>;
 export declare function connectTriWallet(walletUrl?: string): Promise<string[]>;
-export declare function signMessageWithTriWallet(message: string, walletUrl?: string): Promise<string>;
+export interface TriWalletSignResult {
+    signature: string;
+    pubkey: string;
+}
+export declare function signMessageWithTriWallet(message: string, walletUrl?: string): Promise<TriWalletSignResult>;
 export declare function sendTransactionViaTriWallet(params: TxParams, walletUrl?: string): Promise<string>;
 export declare class TriWalletProvider {
     private walletUrl;
