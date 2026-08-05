@@ -23,6 +23,7 @@ import {
   listenForWalletResponses,
   connectTriWallet,
 } from "./triwallet.js";
+import type { TriWalletConnectResult } from "./triwallet.js";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,7 +31,7 @@ export interface TriWalletState {
   accounts: string[];
   isConnecting: boolean;
   error: string | null;
-  connect: (walletUrl?: string) => Promise<string[]>;
+  connect: (walletUrl?: string, challenge?: string) => Promise<TriWalletConnectResult>;
   disconnect: () => void;
 }
 
@@ -56,7 +57,7 @@ export function TriWalletProvider({ children }: TriWalletProviderProps) {
     setError(null);
     try {
       const result = await connectTriWallet(walletUrl);
-      setAccounts(result);
+      setAccounts(result.accounts);
       return result;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Connection failed";
@@ -99,7 +100,7 @@ export function useTriWallet(): TriWalletState {
     setError(null);
     try {
       const result = await connectTriWallet(walletUrl);
-      setAccounts(result);
+      setAccounts(result.accounts);
       return result;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Connection failed";

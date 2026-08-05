@@ -9,11 +9,12 @@
  *   const { connect, accounts, isConnecting, error } = useTriWallet();
  */
 import { type ReactNode } from "react";
+import type { TriWalletConnectResult } from "./triwallet.js";
 export interface TriWalletState {
     accounts: string[];
     isConnecting: boolean;
     error: string | null;
-    connect: (walletUrl?: string) => Promise<string[]>;
+    connect: (walletUrl?: string, challenge?: string) => Promise<TriWalletConnectResult>;
     disconnect: () => void;
 }
 interface TriWalletContextValue extends TriWalletState {

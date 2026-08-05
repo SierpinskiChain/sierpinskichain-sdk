@@ -22,7 +22,7 @@ export function TriWalletProvider({ children }) {
         setError(null);
         try {
             const result = await connectTriWallet(walletUrl);
-            setAccounts(result);
+            setAccounts(result.accounts);
             return result;
         }
         catch (err) {
@@ -56,7 +56,7 @@ export function useTriWallet() {
         setError(null);
         try {
             const result = await connectTriWallet(walletUrl);
-            setAccounts(result);
+            setAccounts(result.accounts);
             return result;
         }
         catch (err) {

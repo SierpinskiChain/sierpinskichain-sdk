@@ -153,8 +153,14 @@ export function connectToTriWallet(
 
 // ── Convenience helpers ─────────────────────────────────────────────────────
 
-export function connectTriWallet(walletUrl = TRIWALLET_URL): Promise<string[]> {
-  return connectToTriWallet(walletUrl, "spc_requestAccounts") as Promise<string[]>;
+export interface TriWalletConnectResult {
+  accounts: string[];
+  signature?: string;
+  pubkey?: string;
+}
+
+export function connectTriWallet(walletUrl = TRIWALLET_URL, challenge?: string): Promise<TriWalletConnectResult> {
+  return connectToTriWallet(walletUrl, "spc_requestAccounts", challenge ? ["", challenge] : []) as Promise<TriWalletConnectResult>;
 }
 
 export interface TriWalletSignResult {

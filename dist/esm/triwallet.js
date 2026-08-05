@@ -91,9 +91,8 @@ export function connectToTriWallet(triWalletUrl, method, params = [], origin) {
         }
     });
 }
-// ── Convenience helpers ─────────────────────────────────────────────────────
-export function connectTriWallet(walletUrl = TRIWALLET_URL) {
-    return connectToTriWallet(walletUrl, "spc_requestAccounts");
+export function connectTriWallet(walletUrl = TRIWALLET_URL, challenge) {
+    return connectToTriWallet(walletUrl, "spc_requestAccounts", challenge ? ["", challenge] : []);
 }
 export function signMessageWithTriWallet(message, walletUrl = TRIWALLET_URL) {
     return connectToTriWallet(walletUrl, "spc_signMessage", [message]).then((raw) => {

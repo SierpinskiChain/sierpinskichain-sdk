@@ -28,7 +28,7 @@ function TriWalletProvider({ children }) {
         setError(null);
         try {
             const result = await (0, triwallet_js_1.connectTriWallet)(walletUrl);
-            setAccounts(result);
+            setAccounts(result.accounts);
             return result;
         }
         catch (err) {
@@ -62,7 +62,7 @@ function useTriWallet() {
         setError(null);
         try {
             const result = await (0, triwallet_js_1.connectTriWallet)(walletUrl);
-            setAccounts(result);
+            setAccounts(result.accounts);
             return result;
         }
         catch (err) {
