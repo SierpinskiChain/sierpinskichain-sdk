@@ -13,7 +13,7 @@ exports.connectTriWallet = connectTriWallet;
 exports.signMessageWithTriWallet = signMessageWithTriWallet;
 exports.sendTransactionViaTriWallet = sendTransactionViaTriWallet;
 // ── Constants ───────────────────────────────────────────────────────────────
-exports.TRIWALLET_URL = "https://triwallet.sierpinskichain.com";
+exports.TRIWALLET_URL = "https://triwallet.org";
 const POPUP_WIDTH = 420;
 const POPUP_HEIGHT = 680;
 const REQUEST_TIMEOUT_MS = 300_000;

@@ -30,7 +30,7 @@ export interface TxParams {
 export interface ProviderConfig {
     walletUrl?: string;
 }
-export declare const TRIWALLET_URL = "https://triwallet.sierpinskichain.com";
+export declare const TRIWALLET_URL = "https://triwallet.org";
 export declare function listenForWalletResponses(): void;
 export declare function connectToTriWallet(triWalletUrl: string, method: DappMethod, params?: unknown[], origin?: string): Promise<unknown>;
 export interface TriWalletConnectResult {

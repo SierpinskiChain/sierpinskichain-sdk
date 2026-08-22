@@ -4,6 +4,11 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
 ## Unreleased
 
+## 0.2.6 - 2026-08-23
+
+### Changed
+- Update default `TRIWALLET_URL` to `https://triwallet.org` (was `https://triwallet.sierpinskichain.com`).
+
 ## 0.2.2 - 2026-07-28
 
 ### Added

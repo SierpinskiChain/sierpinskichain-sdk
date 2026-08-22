@@ -5,7 +5,7 @@
  * Framework-agnostic. For React bindings, see ./triwallet-react.tsx.
  */
 // ── Constants ───────────────────────────────────────────────────────────────
-export const TRIWALLET_URL = "https://triwallet.sierpinskichain.com";
+export const TRIWALLET_URL = "https://triwallet.org";
 const POPUP_WIDTH = 420;
 const POPUP_HEIGHT = 680;
 const REQUEST_TIMEOUT_MS = 300_000;
