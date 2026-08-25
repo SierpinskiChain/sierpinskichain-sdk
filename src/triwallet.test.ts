@@ -1,0 +1,195 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  consumeWalletRedirect,
+  isStandalonePwa,
+  parseSignResult,
+  redirectConnect,
+  redirectRequest,
+  redirectSignMessage,
+  shouldUseRedirectFlow,
+} from "./triwallet.js";
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+const originalWindow = globalThis.window;
+const originalNavigator = globalThis.navigator;
+const originalSessionStorage = globalThis.sessionStorage;
+
+function mockEnv(search = "") {
+  const store = new Map<string, string>();
+  const sessionStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+
+  let href = "https://vimo.test/login" + search;
+  const location = {
+    search,
+    pathname: "/login",
+    href,
+    origin: "https://vimo.test",
+  };
+  const replaceStateCalls: Array<[unknown, string, string]> = [];
+  const history = {
+    replaceState: (_s: unknown, _t: string, url: string) => {
+      replaceStateCalls.push([_s, _t, url]);
+    },
+  };
+  const matchMedia = () => ({ matches: false });
+
+  globalThis.sessionStorage = sessionStorage as unknown as Storage;
+  globalThis.navigator = {
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/605 Safari/605",
+    standalone: false,
+  } as unknown as Navigator;
+  globalThis.window = {
+    location,
+    history,
+    matchMedia,
+    screenX: 0,
+    screenY: 0,
+    outerWidth: 1280,
+    outerHeight: 800,
+  } as unknown as Window & typeof globalThis;
+
+  return { store, location, history, replaceStateCalls };
+}
+
+afterEach(() => {
+  globalThis.window = originalWindow;
+  globalThis.navigator = originalNavigator;
+  globalThis.sessionStorage = originalSessionStorage;
+});
+
+function encodeResponse(message: unknown): string {
+  return encodeURIComponent(JSON.stringify(message));
+}
+
+// ── parseSignResult ──────────────────────────────────────────────────────────
+
+describe("parseSignResult", () => {
+  test("parses a JSON-string sign result", () => {
+    const out = parseSignResult(JSON.stringify({ signature: "0xabc", pubkey: "0xdef" }));
+    expect(out.signature).toBe("0xabc");
+    expect(out.pubkey).toBe("0xdef");
+  });
+
+  test("falls back to the raw string as signature when not JSON", () => {
+    const out = parseSignResult("plain-signature");
+    expect(out.signature).toBe("plain-signature");
+    expect(out.pubkey).toBe("");
+  });
+
+  test("reads an object sign result", () => {
+    const out = parseSignResult({ signature: "0xabc", pubkey: "0xdef" });
+    expect(out.signature).toBe("0xabc");
+    expect(out.pubkey).toBe("0xdef");
+  });
+});
+
+// ── isStandalonePwa / shouldUseRedirectFlow ──────────────────────────────────
+
+describe("isStandalonePwa", () => {
+  test("returns true when display-mode is standalone", () => {
+    mockEnv();
+    (globalThis.window as unknown as { matchMedia: () => { matches: boolean } }).matchMedia =
+      () => ({ matches: true });
+    expect(isStandalonePwa()).toBe(true);
+  });
+
+  test("returns false when not standalone", () => {
+    mockEnv();
+    expect(isStandalonePwa()).toBe(false);
+  });
+});
+
+describe("shouldUseRedirectFlow", () => {
+  test("true for standalone Safari", () => {
+    mockEnv();
+    (globalThis.window as unknown as { matchMedia: () => { matches: boolean } }).matchMedia =
+      () => ({ matches: true });
+    (globalThis.navigator as unknown as { userAgent: string }).userAgent =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17) AppleWebKit/605 (KHTML, like Gecko) Version/17 Safari/605";
+    expect(shouldUseRedirectFlow()).toBe(true);
+  });
+
+  test("false for standalone Chrome", () => {
+    mockEnv();
+    (globalThis.window as unknown as { matchMedia: () => { matches: boolean } }).matchMedia =
+      () => ({ matches: true });
+    (globalThis.navigator as unknown as { userAgent: string }).userAgent =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17) AppleWebKit/605 (KHTML, like Gecko) CriOS/126 Mobile Safari/605";
+    expect(shouldUseRedirectFlow()).toBe(false);
+  });
+});
+
+// ── redirect helpers ─────────────────────────────────────────────────────────
+
+describe("redirectRequest", () => {
+  test("stores method and navigates to TriWallet with redirect_uri", () => {
+    const { store, location } = mockEnv();
+    redirectRequest("spc_signMessage", ["nonce-1"]);
+
+    expect(store.get("spc_wallet_method")).toBe("spc_signMessage");
+    expect(location.href).toContain("https://triwallet.org/dapp/connect?");
+    expect(location.href).toContain("spc_request=");
+    expect(location.href).toContain("redirect_uri=");
+  });
+});
+
+describe("redirectConnect", () => {
+  test("stores requestAccounts method", () => {
+    const { store } = mockEnv();
+    redirectConnect();
+    expect(store.get("spc_wallet_method")).toBe("spc_requestAccounts");
+  });
+});
+
+describe("redirectSignMessage", () => {
+  test("stores the message and sign method", () => {
+    const { store } = mockEnv();
+    redirectSignMessage("nonce-42");
+    expect(store.get("spc_wallet_method")).toBe("spc_signMessage");
+    expect(store.get("spc_wallet_message")).toBe("nonce-42");
+  });
+});
+
+// ── consumeWalletRedirect ────────────────────────────────────────────────────
+
+describe("consumeWalletRedirect", () => {
+  test("returns raw sign result + message and clears URL/state", () => {
+    const { store, replaceStateCalls } = mockEnv(
+      "?spc_response=" + encodeResponse({ result: JSON.stringify({ signature: "0xabc", pubkey: "0xdef" }) }),
+    );
+    store.set("spc_wallet_method", "spc_signMessage");
+    store.set("spc_wallet_message", "nonce-1");
+
+    const out = consumeWalletRedirect();
+
+    expect(out?.method).toBe("spc_signMessage");
+    expect(out?.message).toBe("nonce-1");
+    expect(out?.result).toBe(JSON.stringify({ signature: "0xabc", pubkey: "0xdef" }));
+    expect(replaceStateCalls.length).toBe(1);
+    expect(replaceStateCalls[0][2]).toBe("/login");
+    expect(store.get("spc_wallet_method")).toBeUndefined();
+    expect(store.get("spc_wallet_message")).toBeUndefined();
+  });
+
+  test("surfaces a wallet error", () => {
+    const { store } = mockEnv(
+      "?spc_response=" + encodeResponse({ error: { message: "User rejected" } }),
+    );
+    store.set("spc_wallet_method", "spc_signMessage");
+
+    const out = consumeWalletRedirect();
+
+    expect(out?.method).toBe("spc_signMessage");
+    expect(out?.error).toBe("User rejected");
+  });
+
+  test("returns null when there is no spc_response", () => {
+    mockEnv("?foo=bar");
+    expect(consumeWalletRedirect()).toBeNull();
+  });
+});

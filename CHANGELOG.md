@@ -4,6 +4,15 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
 ## Unreleased
 
+### Added
+- Redirect-based TriWallet connection flow for installed PWAs and Safari
+  "Add to Dock" apps (where the popup loses `window.opener`):
+  - `isStandalonePwa()`, `shouldUseRedirectFlow()`
+  - `redirectConnect()`, `redirectSignMessage()`, `redirectSendTransaction()`
+  - `redirectRequest()` (generic, any `DappMethod`)
+  - `consumeWalletRedirect()`
+  - `parseSignResult()` — normalizes TriWallet's JSON-string sign response
+
 ## 0.2.6 - 2026-08-23
 
 ### Changed

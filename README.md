@@ -42,6 +42,52 @@ import { AiClient } from "@sierpinskichain/sdk/ai";
 import { WalletPanel } from "@sierpinskichain/sdk/wallet-ui";
 ```
 
+## TriWallet (dApp wallet connection)
+
+TriWallet supports two transports, exported from `@sierpinskichain/sdk/triwallet`:
+
+1. **Popup** — `connectTriWallet`, `signMessageWithTriWallet`, etc. open TriWallet as a popup and communicate via `postMessage`.
+2. **Redirect** — for installed PWAs and Safari "Add to Dock" apps, where the popup loses its `window.opener` and cannot respond.
+
+### Redirect flow (Safari PWAs)
+
+Detect when to use it, navigate to TriWallet, then read the result when it navigates back:
+
+```ts
+import {
+  shouldUseRedirectFlow,
+  redirectConnect,
+  redirectSignMessage,
+  consumeWalletRedirect,
+  parseSignResult,
+} from "@sierpinskichain/sdk/triwallet";
+
+if (shouldUseRedirectFlow()) {
+  // Instead of a popup, navigate the whole page to TriWallet:
+  redirectSignMessage(nonce);
+}
+
+// On the page TriWallet returns to (same URL + ?spc_response=...):
+const res = consumeWalletRedirect(); // null when nothing to consume
+if (res?.error) {
+  console.error(res.error);
+} else if (res?.method === "spc_signMessage") {
+  const { signature, pubkey } = parseSignResult(res.result);
+  console.log({ signature, pubkey, message: res.message });
+}
+```
+
+Available helpers:
+
+- `isStandalonePwa()` — is the app running as an installed PWA?
+- `shouldUseRedirectFlow()` — standalone PWA on Safari (popup won't work).
+- `redirectConnect()` — request accounts via redirect.
+- `redirectSignMessage(message)` — sign a message via redirect.
+- `redirectSendTransaction(params)` — send a transaction via redirect.
+- `redirectRequest(method, params, walletUrl?, returnUri?)` — generic redirect for any `DappMethod`.
+- `consumeWalletRedirect()` — read and clear the `spc_response` result from the URL.
+- `parseSignResult(raw)` — normalize TriWallet's sign response (it returns a JSON-encoded string; this handles both string and object shapes).
+
 ## Release Channels
 
 - `next`: release candidates (`x.y.z-rc.n`)

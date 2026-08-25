@@ -1,7 +1,11 @@
 /**
- * TriWallet connector — popup-based dApp wallet integration.
+ * TriWallet connector — dApp wallet integration.
  *
- * Opens TriWallet as a popup, communicates via postMessage protocol.
+ * Two transports are supported:
+ *   1. Popup — opens TriWallet as a popup and communicates via postMessage.
+ *   2. Redirect — navigates to TriWallet and back via URL (for PWAs and
+ *      docked apps where `window.opener` is unavailable, e.g. Safari).
+ *
  * Framework-agnostic. For React bindings, see ./triwallet-react.tsx.
  */
 export type DappMethod = "spc_requestAccounts" | "spc_sendTransaction" | "spc_signMessage" | "spc_signTypedData" | "spc_hasSbt" | "spc_getBalance" | "spc_resolveName" | "spc_createDid";
@@ -43,8 +47,48 @@ export interface TriWalletSignResult {
     signature: string;
     pubkey: string;
 }
+/**
+ * Normalize a TriWallet sign response. TriWallet returns `spc_signMessage` as
+ * a JSON-encoded string `{"signature":"0x…","pubkey":"0x…"}` (and older
+ * versions returned the signature string directly), while `spc_requestAccounts`
+ * can return an object. This handles every shape.
+ */
+export declare function parseSignResult(raw: unknown): TriWalletSignResult;
 export declare function signMessageWithTriWallet(message: string, walletUrl?: string): Promise<TriWalletSignResult>;
 export declare function sendTransactionViaTriWallet(params: TxParams, walletUrl?: string): Promise<string>;
+/** True when running as an installed PWA (display-mode standalone). */
+export declare function isStandalonePwa(): boolean;
+/**
+ * True when the popup flow should be avoided: a standalone PWA on Safari
+ * (which drops `window.opener`). Chrome PWAs keep `window.opener`, so they can
+ * keep using the popup flow.
+ */
+export declare function shouldUseRedirectFlow(): boolean;
+/**
+ * Low-level redirect request. Navigates the current page to TriWallet; it will
+ * return to `returnUri` (defaults to the current URL, minus any stale
+ * `spc_response`) with the result in the `spc_response` query param.
+ */
+export declare function redirectRequest(method: DappMethod, params?: unknown[], walletUrl?: string, returnUri?: string, message?: string): void;
+/** Navigate to TriWallet to request accounts, returning via redirect. */
+export declare function redirectConnect(walletUrl?: string): void;
+/** Navigate to TriWallet to sign `message`, returning via redirect. */
+export declare function redirectSignMessage(message: string, walletUrl?: string): void;
+/** Navigate to TriWallet to send a transaction, returning via redirect. */
+export declare function redirectSendTransaction(params: TxParams, walletUrl?: string): void;
+export interface WalletRedirectResult {
+    method: DappMethod;
+    /** Raw result from TriWallet (see `parseSignResult` for sign messages). */
+    result?: unknown;
+    /** The message passed to `redirectSignMessage` (spc_signMessage only). */
+    message?: string;
+    error?: string;
+}
+/**
+ * Read a `spc_response` from the URL after returning from TriWallet, then clear
+ * it from the URL and sessionStorage. Returns null when there is nothing to do.
+ */
+export declare function consumeWalletRedirect(): WalletRedirectResult | null;
 export declare class TriWalletProvider {
     private walletUrl;
     private connectedAccounts;
