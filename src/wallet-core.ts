@@ -6,7 +6,12 @@
  */
 import { derivePath, toAddress, toPublicKeyBytes, seedFromEntropy } from "./wallet-slip0010.js";
 import type { HdKey } from "./wallet-slip0010.js";
-import { entropyToMnemonic, mnemonicToEntropy, generateEntropy } from "./wallet-mnemonic.js";
+import {
+  entropyToMnemonic,
+  entropyToMnemonicChecked,
+  mnemonicToEntropyAny,
+  generateEntropy,
+} from "./wallet-mnemonic.js";
 import { MNEMONIC_WORDS } from "./wallet-wordlist.js";
 import { signTransaction } from "./wallet-transaction.js";
 import type { SignedTx } from "./wallet-transaction.js";
@@ -29,9 +34,12 @@ export class HdWallet {
     return new HdWallet(generateEntropy());
   }
 
-  /** Restore a wallet from a 16-word mnemonic. Returns null if any word is invalid. */
+  /**
+   * Restore a wallet from a 16-word (legacy) or 17-word (checksummed) mnemonic.
+   * Returns null if any word is invalid or the checksum does not match (P18-T13).
+   */
   static fromMnemonic(words: string[]): HdWallet | null {
-    const entropy = mnemonicToEntropy(words);
+    const entropy = mnemonicToEntropyAny(words);
     if (!entropy) return null;
     return new HdWallet(entropy);
   }
@@ -52,6 +60,16 @@ export class HdWallet {
   /** Return the mnemonic as a space-separated string. */
   get mnemonic(): string {
     return this.mnemonicWords.join(" ");
+  }
+
+  /** Return the checksummed 17-word mnemonic (recommended for new backups). */
+  get checkedMnemonicWords(): string[] {
+    return entropyToMnemonicChecked(this.#entropy);
+  }
+
+  /** Return the checksummed mnemonic as a space-separated string. */
+  get checkedMnemonic(): string {
+    return this.checkedMnemonicWords.join(" ");
   }
 
   // ── Key/address derivation ────────────────────────────────────────────────

@@ -72,6 +72,8 @@ export const WORD_LIST: readonly string[] = [
 
 export const WORD_COUNT = 256;
 export const MNEMONIC_WORDS = 16;
+/** 16 entropy words plus one checksum word (P18-T13). */
+export const MNEMONIC_WORDS_CHECKED = 17;
 export const ENTROPY_BYTES = 16;
 
 /** Return the index of a word, or -1 if not in the list. */
