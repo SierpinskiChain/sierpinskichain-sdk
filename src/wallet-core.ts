@@ -4,8 +4,9 @@
  * Mirrors the Zig HdWallet API; all key derivation is deterministic.
  * Mnemonics and addresses are byte-for-byte compatible with the Zig wallet.
  */
-import { derivePath, toAddress, toPublicKeyBytes, seedFromEntropy } from "./wallet-slip0010.js";
+import { derivePath, toAddressV2, toAddress, toPublicKeyBytes, seedFromEntropy } from "./wallet-slip0010.js";
 import type { HdKey } from "./wallet-slip0010.js";
+import type { AddressVersion } from "./wallet-slip0010.js";
 import {
   entropyToMnemonic,
   entropyToMnemonicChecked,
@@ -22,32 +23,45 @@ export class HdWallet {
   readonly #entropy: Uint8Array;
   readonly #keys: Map<number, HdKey> = new Map();
   #nonce = 0n;
+  /**
+   * Address width for this wallet. Defaults to v2 (22 chars, 128-bit), which
+   * is the Mainnet recommendation. Signing and address derivation always use
+   * the same version, so the signed preimage's `from` matches the address the
+   * wallet reports.
+   */
+  #addressVersion: AddressVersion = 2;
 
-  private constructor(entropy: Uint8Array) {
+  private constructor(entropy: Uint8Array, version: AddressVersion = 2) {
     this.#entropy = entropy;
+    this.#addressVersion = version;
+  }
+
+  /** Address width used for derivation and signing (1 = 12 chars, 2 = 22). */
+  get addressVersion(): AddressVersion {
+    return this.#addressVersion;
   }
 
   // ── Factories ───────────────────────────────────────────────────────────────
 
-  /** Create a new random wallet. */
-  static generate(): HdWallet {
-    return new HdWallet(generateEntropy());
+  /** Create a new random wallet. `version` selects the address width (default 2). */
+  static generate(version: AddressVersion = 2): HdWallet {
+    return new HdWallet(generateEntropy(), version);
   }
 
   /**
    * Restore a wallet from a 16-word (legacy) or 17-word (checksummed) mnemonic.
    * Returns null if any word is invalid or the checksum does not match (P18-T13).
    */
-  static fromMnemonic(words: string[]): HdWallet | null {
+  static fromMnemonic(words: string[], version: AddressVersion = 2): HdWallet | null {
     const entropy = mnemonicToEntropyAny(words);
     if (!entropy) return null;
-    return new HdWallet(entropy);
+    return new HdWallet(entropy, version);
   }
 
   /** Create a wallet from raw 16-byte entropy. */
-  static fromEntropy(entropy: Uint8Array): HdWallet {
+  static fromEntropy(entropy: Uint8Array, version: AddressVersion = 2): HdWallet {
     if (entropy.length !== 16) throw new RangeError("entropy must be 16 bytes");
-    return new HdWallet(new Uint8Array(entropy));
+    return new HdWallet(new Uint8Array(entropy), version);
   }
 
   // ── Mnemonic ─────────────────────────────────────────────────────────────────
@@ -84,9 +98,14 @@ export class HdWallet {
     return key;
   }
 
+  /** Address for `key` at this wallet's configured width. */
+  #addressFor(key: HdKey): string {
+    return this.#addressVersion === 2 ? toAddressV2(key) : toAddress(key);
+  }
+
   /** Return the .sp address for account `index`. */
   address(index: number): string {
-    return toAddress(this.deriveAccount(index));
+    return this.#addressFor(this.deriveAccount(index));
   }
 
   /** Return the hex-encoded public key for account `index`. */
@@ -103,7 +122,7 @@ export class HdWallet {
    */
   sign(fromIndex: number, to: string, amount: bigint): SignedTx {
     const key  = this.deriveAccount(fromIndex);
-    const from = toAddress(key);
+    const from = this.#addressFor(key);
     this.#nonce++;
     return signTransaction(key, from, to, amount, this.#nonce);
   }

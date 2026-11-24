@@ -43,3 +43,26 @@ describe("address v2 (128-bit, dual-accept)", () => {
     expect(toPublicKeyBytes(key).length).toBe(32);
   });
 });
+
+import { HdWallet } from "./wallet-core.js";
+
+describe("HdWallet address version", () => {
+  test("defaults to v2 and signs from the same address", () => {
+    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7));
+    expect(w.addressVersion).toBe(2);
+    const addr = w.address(0);
+    expect(addr.length).toBe(25);
+    expect(isValidAddress(addr)).toBe(true);
+
+    const signed = w.sign(0, w.address(1), 1000n);
+    expect(signed.from).toBe(addr);
+  });
+
+  test("v1 can still be requested explicitly", () => {
+    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7), 1);
+    expect(w.addressVersion).toBe(1);
+    expect(w.address(0).length).toBe(15);
+    expect(isValidAddress(w.address(0))).toBe(true);
+    expect(w.sign(0, w.address(1), 1000n).from).toBe(w.address(0));
+  });
+});
