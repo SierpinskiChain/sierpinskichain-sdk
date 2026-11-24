@@ -1,5 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { toAddress, toAddressV2, pubkeyToAddressV2, toAddressVersioned, isValidAddress, V2_ADDRESS_LEN } from "./wallet-slip0010.js";
+import { verifyTransaction } from "./wallet-transaction.js";
 
 // Deterministic key from a fixed seed, shared with the Zig node KAT.
 const seed = new Uint8Array(32);
@@ -64,5 +65,21 @@ describe("HdWallet address version", () => {
     expect(w.address(0).length).toBe(15);
     expect(isValidAddress(w.address(0))).toBe(true);
     expect(w.sign(0, w.address(1), 1000n).from).toBe(w.address(0));
+  });
+
+  test("sign(..., { version: 2, chainId }) produces a chain-bound v2 signature", () => {
+    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7));
+    const signed = w.sign(0, w.address(1), 1000n, { version: 2, chainId: 2n });
+    expect(signed.sig_version).toBe(2);
+    // Verifies only against the same chain id.
+    expect(verifyTransaction(signed, { chainId: 2n })).toBe(true);
+    expect(verifyTransaction(signed, { chainId: 3n })).toBe(false);
+  });
+
+  test("sign without options stays legacy (no chain binding)", () => {
+    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7));
+    const signed = w.sign(0, w.address(1), 1000n);
+    expect(signed.sig_version).toBeUndefined();
+    expect(verifyTransaction(signed)).toBe(true);
   });
 });

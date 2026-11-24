@@ -19,7 +19,7 @@ import {
   mnemonicToSeedBip39,
 } from "./bip39.js";
 import { signTransaction } from "./wallet-transaction.js";
-import type { SignedTx } from "./wallet-transaction.js";
+import type { SignedTx, SignOptions } from "./wallet-transaction.js";
 
 const MAX_ACCOUNTS = 64;
 
@@ -243,12 +243,17 @@ export class HdWallet {
   /**
    * Sign a transfer from account `fromIndex` to `toAddress`.
    * Returns a SignedTx ready to submit to `SierpinskiClient.sendTransaction()`.
+   *
+   * Pass `{ version: 2, chainId }` to produce the chain-bound v2 preimage. This
+   * is required whenever `to` (or the wallet's own address) is a 25-char v2
+   * address: the legacy preimage is fixed at 15 bytes per address and would
+   * truncate it. Without options the signature stays legacy for compatibility.
    */
-  sign(fromIndex: number, to: string, amount: bigint): SignedTx {
+  sign(fromIndex: number, to: string, amount: bigint, opts: SignOptions = {}): SignedTx {
     const key  = this.deriveAccount(fromIndex);
     const from = this.#addressFor(key);
     this.#nonce++;
-    return signTransaction(key, from, to, amount, this.#nonce);
+    return signTransaction(key, from, to, amount, this.#nonce, opts);
   }
 
   // ── Estimation ─────────────────────────────────────────────────────────────

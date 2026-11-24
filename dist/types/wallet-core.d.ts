@@ -1,6 +1,6 @@
 import type { HdKey } from "./wallet-slip0010.js";
 import type { AddressVersion } from "./wallet-slip0010.js";
-import type { SignedTx } from "./wallet-transaction.js";
+import type { SignedTx, SignOptions } from "./wallet-transaction.js";
 /**
  * How a wallet's 64-byte seed is derived from its mnemonic.
  *
@@ -66,8 +66,13 @@ export declare class HdWallet {
     /**
      * Sign a transfer from account `fromIndex` to `toAddress`.
      * Returns a SignedTx ready to submit to `SierpinskiClient.sendTransaction()`.
+     *
+     * Pass `{ version: 2, chainId }` to produce the chain-bound v2 preimage. This
+     * is required whenever `to` (or the wallet's own address) is a 25-char v2
+     * address: the legacy preimage is fixed at 15 bytes per address and would
+     * truncate it. Without options the signature stays legacy for compatibility.
      */
-    sign(fromIndex: number, to: string, amount: bigint): SignedTx;
+    sign(fromIndex: number, to: string, amount: bigint, opts?: SignOptions): SignedTx;
     /**
      * Estimate fee for a transfer (placeholder — returns a fixed fee until
      * the node exposes fee estimation via RPC).
