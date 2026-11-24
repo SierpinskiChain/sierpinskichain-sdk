@@ -269,14 +269,21 @@ export class SierpinskiClient {
 
   // ── General RPC convenience methods ─────────────────────────────────────
 
-  /** Get the chain ID (e.g. "spr:mainnet", "spr:testnet"). */
+  /**
+   * Get the chain ID (e.g. "spr:chain-1"). Derived from the node's numeric
+   * `chainId`, which is also the value bound into v2 signing preimages.
+   */
   async chainId(): Promise<string> {
-    return this.rpc<string>("spc_chainId");
+    const res = await this.#rpc<{ chain_id: number }>("chainId", {
+      caller_principal: 0,
+    });
+    return `spr:chain-${res.chain_id}`;
   }
 
   /** Get current block height. */
   async blockNumber(): Promise<number> {
-    return this.rpc<number>("spc_blockNumber");
+    const info = await this.getNodeInfo();
+    return info.blockHeight;
   }
 
   /** Get all token balances for an address. */
@@ -289,7 +296,10 @@ export class SierpinskiClient {
       decimals: number;
     }>
   > {
-    return this.rpc("spc_getBalances", { address });
+    return this.#rpc("getAddressTokenBalances", {
+      address,
+      caller_principal: 0,
+    });
   }
 
   /** Get all transactions for an address. */
@@ -306,10 +316,19 @@ export class SierpinskiClient {
       fee: string;
     }>
   > {
-    return this.rpc("spc_getAccountTransactions", { address });
+    return this.#rpc("getAddressTransactions", {
+      address,
+      caller_principal: 0,
+    });
   }
 
-  /** Get registered .sp names for an address. */
+  /**
+   * Get registered .sp names for an address.
+   *
+   * Note: the node exposes `lookupAddress` (name → owner), not an
+   * owner → names index, so this remains a placeholder until the registry
+   * gains that query. `spc_getNames` was never implemented by the node.
+   */
   async getSpNames(address: string): Promise<
     Array<{
       name: string;
@@ -318,10 +337,11 @@ export class SierpinskiClient {
       expiresAt: string;
     }>
   > {
-    return this.rpc("spc_getNames", { address });
+    void address;
+    return [];
   }
 
-  /** Get SBTs for an address. */
+  /** Get KYC SBTs for an address. */
   async getSbts(address: string): Promise<
     Array<{
       sbt_id: number;
@@ -331,7 +351,7 @@ export class SierpinskiClient {
       expires_at: number;
     }>
   > {
-    return this.rpc("spc_getSBTs", { address });
+    return this.#rpc("kyc_list", { address, caller_principal: 0 });
   }
 
   // ── Escrow RPC wrappers ────────────────────────────────────────────────

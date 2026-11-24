@@ -38,7 +38,10 @@ export declare class SierpinskiClient {
     sendTransaction(tx: SignedTx): Promise<SendTxResult>;
     /** Generic JSON-RPC call for SDK extension packages. */
     rpc<T>(method: string, params?: unknown): Promise<T>;
-    /** Get the chain ID (e.g. "spr:mainnet", "spr:testnet"). */
+    /**
+     * Get the chain ID (e.g. "spr:chain-1"). Derived from the node's numeric
+     * `chainId`, which is also the value bound into v2 signing preimages.
+     */
     chainId(): Promise<string>;
     /** Get current block height. */
     blockNumber(): Promise<number>;
@@ -62,14 +65,20 @@ export declare class SierpinskiClient {
         finalityLevel: number;
         fee: string;
     }>>;
-    /** Get registered .sp names for an address. */
+    /**
+     * Get registered .sp names for an address.
+     *
+     * Note: the node exposes `lookupAddress` (name → owner), not an
+     * owner → names index, so this remains a placeholder until the registry
+     * gains that query. `spc_getNames` was never implemented by the node.
+     */
     getSpNames(address: string): Promise<Array<{
         name: string;
         owner: string;
         registeredAt: string;
         expiresAt: string;
     }>>;
-    /** Get SBTs for an address. */
+    /** Get KYC SBTs for an address. */
     getSbts(address: string): Promise<Array<{
         sbt_id: number;
         type: string;
