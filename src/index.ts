@@ -5,6 +5,18 @@ export {
   RpcNetworkError,
 } from "./client.js";
 export { HdWallet } from "./wallet.js";
+export {
+  entropyToMnemonicBip39,
+  mnemonicToEntropyBip39,
+  isValidBip39Mnemonic,
+  mnemonicToSeedBip39,
+  BIP39_WORDLIST,
+  BIP39_WORD_COUNT,
+  bip39WordIndex,
+  BIP39_MAX_MNEMONIC_WORDS,
+  BIP39_SEED_LEN,
+  BIP39_PBKDF2_ROUNDS,
+} from "./bip39.js";
 export { ContractClient } from "./contract.js";
 export { StorageClient } from "./storage.js";
 export { AiClient } from "./ai.js";
