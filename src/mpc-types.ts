@@ -51,6 +51,7 @@ export const MPC_ERROR_CODES = [
   // Infrastructure
   "BACKEND_UNAVAILABLE",
   "UPSTREAM_UNAVAILABLE",
+  "RATE_LIMITED",
   "INTERNAL",
 ] as const;
 
@@ -92,6 +93,7 @@ export const MPC_ERROR_STATUS: Record<MpcErrorCode, number> = {
   SIGNATURE_INVALID: 500,
   BACKEND_UNAVAILABLE: 503,
   UPSTREAM_UNAVAILABLE: 503,
+  RATE_LIMITED: 429,
   INTERNAL: 500,
 };
 
