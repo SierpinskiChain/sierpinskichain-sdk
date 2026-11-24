@@ -17,8 +17,10 @@ export declare class HdWallet {
     /** Seed derivation format for this wallet. */
     get seedFormat(): SeedFormat;
     get isBip39(): boolean;
-    /** Create a new random wallet. `version` selects the address width (default 2). */
+    /** Create a new wallet. Defaults to BIP39 (12 words, 128-bit). */
     static generate(version?: AddressVersion): HdWallet;
+    /** Create a new legacy-format wallet (16 words + 17th checksum). */
+    static generateLegacy(version?: AddressVersion): HdWallet;
     /**
      * Create a new BIP39 wallet (12 words / 128-bit by default). Phase 2 helper;
      * the default `generate()` still creates a legacy wallet until the UI switch.
@@ -36,6 +38,12 @@ export declare class HdWallet {
     static fromEntropy(entropy: Uint8Array, version?: AddressVersion): HdWallet;
     /** Create a wallet from raw BIP39 entropy (16/20/24/28/32 bytes). */
     static fromBip39Entropy(entropy: Uint8Array, version?: AddressVersion, passphrase?: string): HdWallet;
+    /**
+     * Restore from a pre-derived 64-byte seed plus the entropy used for the
+     * mnemonic display. Used by encrypted vaults so a BIP39 passphrase need not
+     * be stored or re-entered on every unlock.
+     */
+    static fromSeed(seed: Uint8Array, entropy: Uint8Array, seedFormat: SeedFormat, version?: AddressVersion): HdWallet;
     /** Return the wallet's mnemonic words (BIP39 or legacy according to format). */
     get mnemonicWords(): string[];
     /** Return the mnemonic as a space-separated string. */
@@ -47,6 +55,8 @@ export declare class HdWallet {
     get checkedMnemonicWords(): string[];
     /** Return the recommended backup phrase as a string. */
     get checkedMnemonic(): string;
+    /** The derived 64-byte seed (a copy). Do not log or persist in plaintext. */
+    get seed(): Uint8Array;
     /** Derive (and cache) the HD key for account `index`. */
     deriveAccount(index: number): HdKey;
     /** Return the .sp address for account `index`. */

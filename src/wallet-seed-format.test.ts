@@ -53,4 +53,22 @@ describe("wallet seed formats", () => {
     expect(restored!.seedFormat).toBe("bip39");
     expect(restored!.address(0)).toBe(BIP39_EMPTY_ADDRESS);
   });
+
+  test("generate() defaults to BIP39 12 words; generateLegacy() stays legacy", () => {
+    const wallet = HdWallet.generate();
+    expect(wallet.seedFormat).toBe("bip39");
+    expect(wallet.mnemonicWords.length).toBe(12);
+    expect(wallet.checkedMnemonic).toBe(wallet.mnemonic);
+
+    const legacy = HdWallet.generateLegacy();
+    expect(legacy.seedFormat).toBe("legacy-sp-v1");
+    expect(legacy.mnemonicWords.length).toBe(16);
+    expect(legacy.checkedMnemonicWords.length).toBe(17);
+  });
+
+  test("fromSeed reproduces the derived account without the passphrase", () => {
+    const wallet = HdWallet.fromBip39Mnemonic(BIP39_PHRASE.split(" "))!;
+    const restored = HdWallet.fromSeed(wallet.seed, new Uint8Array(16), "bip39");
+    expect(restored.address(0)).toBe(BIP39_EMPTY_ADDRESS);
+  });
 });

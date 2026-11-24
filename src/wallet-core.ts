@@ -39,6 +39,8 @@ export class HdWallet {
   #seedFormat: SeedFormat;
   /** Never persisted: the BIP39 passphrase is supplied at unlock time. */
   #bip39Passphrase: string;
+  /** Cached derived seed (or a pre-derived seed restored from an encrypted vault). */
+  #seedCache?: Uint8Array;
   /**
    * Address width for this wallet. Defaults to v2 (22 chars, 128-bit), which
    * is the Mainnet recommendation. Signing and address derivation always use
@@ -75,9 +77,14 @@ export class HdWallet {
 
   // ── Factories ───────────────────────────────────────────────────────────────
 
-  /** Create a new random wallet. `version` selects the address width (default 2). */
+  /** Create a new wallet. Defaults to BIP39 (12 words, 128-bit). */
   static generate(version: AddressVersion = 2): HdWallet {
-    return new HdWallet(generateEntropy(), version);
+    return HdWallet.generateBip39(version);
+  }
+
+  /** Create a new legacy-format wallet (16 words + 17th checksum). */
+  static generateLegacy(version: AddressVersion = 2): HdWallet {
+    return new HdWallet(generateEntropy(), version, "legacy-sp-v1");
   }
 
   /**
@@ -139,6 +146,23 @@ export class HdWallet {
     return new HdWallet(new Uint8Array(entropy), version, "bip39", passphrase);
   }
 
+  /**
+   * Restore from a pre-derived 64-byte seed plus the entropy used for the
+   * mnemonic display. Used by encrypted vaults so a BIP39 passphrase need not
+   * be stored or re-entered on every unlock.
+   */
+  static fromSeed(
+    seed: Uint8Array,
+    entropy: Uint8Array,
+    seedFormat: SeedFormat,
+    version: AddressVersion = 2,
+  ): HdWallet {
+    if (seed.length !== 64) throw new RangeError("seed must be 64 bytes");
+    const wallet = new HdWallet(new Uint8Array(entropy), version, seedFormat);
+    wallet.#seedCache = new Uint8Array(seed);
+    return wallet;
+  }
+
   // ── Mnemonic ─────────────────────────────────────────────────────────────
 
   /** Return the wallet's mnemonic words (BIP39 or legacy according to format). */
@@ -169,13 +193,23 @@ export class HdWallet {
   // ── Key/address derivation ────────────────────────────────────────────────
 
   #seed(): Uint8Array {
+    if (this.#seedCache) return this.#seedCache;
+    let seed: Uint8Array;
     if (this.#seedFormat === "bip39") {
-      return mnemonicToSeedBip39(
+      seed = mnemonicToSeedBip39(
         entropyToMnemonicBip39(this.#entropy),
         this.#bip39Passphrase,
       );
+    } else {
+      seed = seedFromEntropy(this.#entropy);
     }
-    return seedFromEntropy(this.#entropy);
+    this.#seedCache = seed;
+    return seed;
+  }
+
+  /** The derived 64-byte seed (a copy). Do not log or persist in plaintext. */
+  get seed(): Uint8Array {
+    return new Uint8Array(this.#seed());
   }
 
   /** Derive (and cache) the HD key for account `index`. */
