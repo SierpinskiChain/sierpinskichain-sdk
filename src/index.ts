@@ -111,5 +111,28 @@ export type {
 export { TokenClient, tokenClient } from "./token.js";
 export type { TokenInfo } from "./token.js";
 export { KvStore } from "./kv.js";
-export { signContractCall, signContractCallWithWallet, contractCallSigningMessage } from "./wallet-transaction.js";
-export type { SignedContractCall } from "./wallet-transaction.js";
+export {
+  signContractCall,
+  signContractCallWithWallet,
+  contractCallSigningMessage,
+  signingBytes,
+  signingBytesV2,
+  signTransaction,
+  verifyTransaction,
+  signCallerAuth,
+  toHex,
+  fromHex,
+} from "./wallet-transaction.js";
+export type { SignedContractCall, SignedCallerAuth, SignOptions } from "./wallet-transaction.js";
+export {
+  SIG_VERSION_LEGACY,
+  SIG_VERSION_V2,
+  DOMAIN_PREFIX,
+  DomainTag,
+  transferPreimage,
+  tokenTransferPreimage,
+  callerAuthPreimage,
+  callerAuthSigningBytesLegacy,
+  issuerIdFromPublicKey,
+} from "./domain.js";
+export type { SigVersion } from "./domain.js";

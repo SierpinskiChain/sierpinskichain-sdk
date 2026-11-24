@@ -1,6 +1,27 @@
 export { HdWallet } from "./wallet-core.js";
 export type { SignedTx } from "./wallet-transaction.js";
-export { signTransaction, verifyTransaction, toHex, fromHex, signingBytes } from "./wallet-transaction.js";
+export {
+  signTransaction,
+  verifyTransaction,
+  signCallerAuth,
+  toHex,
+  fromHex,
+  signingBytes,
+  signingBytesV2,
+} from "./wallet-transaction.js";
+export type { SignedCallerAuth, SignOptions } from "./wallet-transaction.js";
+export {
+  SIG_VERSION_LEGACY,
+  SIG_VERSION_V2,
+  DOMAIN_PREFIX,
+  DomainTag,
+  transferPreimage,
+  tokenTransferPreimage,
+  callerAuthPreimage,
+  callerAuthSigningBytesLegacy,
+  issuerIdFromPublicKey,
+} from "./domain.js";
+export type { SigVersion } from "./domain.js";
 export { masterFromSeed, deriveChild, derivePath, toAddress, toPublicKeyBytes, sign, verify, seedFromEntropy } from "./wallet-slip0010.js";
 export type { HdKey } from "./wallet-slip0010.js";
 export {

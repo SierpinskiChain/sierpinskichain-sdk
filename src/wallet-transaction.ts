@@ -4,6 +4,14 @@
  */
 import { sign, toPublicKeyBytes, verify } from "./wallet-slip0010.js";
 import type { HdKey } from "./wallet-slip0010.js";
+import {
+  SIG_VERSION_LEGACY,
+  SIG_VERSION_V2,
+  callerAuthPreimage,
+  callerAuthSigningBytesLegacy,
+  transferPreimage,
+} from "./domain.js";
+import type { SigVersion } from "./domain.js";
 
 export interface SignedTx {
   /** Sender .sp address */
@@ -18,9 +26,18 @@ export interface SignedTx {
   signature: string;
   /** 32-byte sender public key, lowercase hex */
   pubkey: string;
+  /** Signature domain version (1 = legacy, 2 = chain-id bound). Absent means 1. */
+  sig_version?: SigVersion;
 }
 
-/** The bytes that are signed: from(15) + to(15) + amount(8 LE) + nonce(8 LE) */
+export interface SignOptions {
+  /** Chain id bound into v2 preimages. Defaults to 0 (devnet). */
+  chainId?: bigint;
+  /** Signature domain version. Defaults to 1 (legacy) for compatibility. */
+  version?: SigVersion;
+}
+
+/** The legacy (v1) bytes that are signed: from(15) + to(15) + amount(8 LE) + nonce(8 LE) */
 export function signingBytes(from: string, to: string, amount: bigint, nonce: bigint): Uint8Array {
   const buf = new Uint8Array(46);
   const enc = new TextEncoder();
@@ -32,6 +49,17 @@ export function signingBytes(from: string, to: string, amount: bigint, nonce: bi
   return buf;
 }
 
+/** The v2 (chain-id domain-separated) bytes that are signed. */
+export function signingBytesV2(
+  chainId: bigint,
+  from: string,
+  to: string,
+  amount: bigint,
+  nonce: bigint,
+): Uint8Array {
+  return transferPreimage(chainId, from, to, amount, nonce);
+}
+
 /** Sign a transfer and return a SignedTx. */
 export function signTransaction(
   key: HdKey,
@@ -39,11 +67,16 @@ export function signTransaction(
   to: string,
   amount: bigint,
   nonce: bigint,
+  opts: SignOptions = {},
 ): SignedTx {
-  const msg = signingBytes(from, to, amount, nonce);
+  const version = opts.version ?? SIG_VERSION_LEGACY;
+  const msg =
+    version === SIG_VERSION_V2
+      ? signingBytesV2(opts.chainId ?? 0n, from, to, amount, nonce)
+      : signingBytes(from, to, amount, nonce);
   const sig = sign(key, msg);
   const pub = toPublicKeyBytes(key);
-  return {
+  const tx: SignedTx = {
     from,
     to,
     amount,
@@ -51,18 +84,59 @@ export function signTransaction(
     signature: toHex(sig),
     pubkey: toHex(pub),
   };
+  if (version === SIG_VERSION_V2) tx.sig_version = SIG_VERSION_V2;
+  return tx;
 }
 
 /** Verify a SignedTx signature. Returns true if valid. */
-export function verifyTransaction(tx: SignedTx): boolean {
+export function verifyTransaction(tx: SignedTx, opts: { chainId?: bigint } = {}): boolean {
   try {
-    const msg = signingBytes(tx.from, tx.to, tx.amount, tx.nonce);
+    const msg =
+      tx.sig_version === SIG_VERSION_V2
+        ? signingBytesV2(opts.chainId ?? 0n, tx.from, tx.to, tx.amount, tx.nonce)
+        : signingBytes(tx.from, tx.to, tx.amount, tx.nonce);
     const sig = fromHex(tx.signature);
     const pub = fromHex(tx.pubkey);
     return verify(sig, msg, pub);
   } catch {
     return false;
   }
+}
+
+export interface SignedCallerAuth {
+  caller_pubkey: string;
+  caller_signature: string;
+  caller_ts_ms: number;
+  caller_nonce: number;
+  /** Signature domain version the node must verify against. */
+  caller_sig_version: SigVersion;
+}
+
+/**
+ * Sign an authenticated RPC caller (see `RpcServer.verifySignedCallerAuth`).
+ * Defaults to v2; pass `{ version: 1 }` during the migration window.
+ */
+export function signCallerAuth(
+  key: HdKey,
+  method: string,
+  principal: bigint,
+  nonce: number,
+  opts: SignOptions & { timestampMs?: number } = {},
+): SignedCallerAuth {
+  const ts = opts.timestampMs ?? Date.now();
+  const version = opts.version ?? SIG_VERSION_V2;
+  const msg =
+    version === SIG_VERSION_V2
+      ? callerAuthPreimage(opts.chainId ?? 0n, method, principal, ts, BigInt(nonce))
+      : callerAuthSigningBytesLegacy(method, principal, ts, BigInt(nonce));
+  const sig = sign(key, msg);
+  return {
+    caller_pubkey: toHex(toPublicKeyBytes(key)),
+    caller_signature: toHex(sig),
+    caller_ts_ms: ts,
+    caller_nonce: nonce,
+    caller_sig_version: version,
+  };
 }
 
 // ── Hex helpers ───────────────────────────────────────────────────────────────
