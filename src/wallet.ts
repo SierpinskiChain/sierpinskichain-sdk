@@ -22,7 +22,7 @@ export {
   issuerIdFromPublicKey,
 } from "./domain.js";
 export type { SigVersion } from "./domain.js";
-export { masterFromSeed, deriveChild, derivePath, toAddress, toPublicKeyBytes, sign, verify, seedFromEntropy } from "./wallet-slip0010.js";
+export { masterFromSeed, deriveChild, derivePath, toAddress, toAddressV2, pubkeyToAddressV2, toAddressVersioned, isValidAddress, V2_ADDRESS_LEN, toPublicKeyBytes, sign, verify, seedFromEntropy } from "./wallet-slip0010.js";
 export type { HdKey } from "./wallet-slip0010.js";
 export {
   entropyToMnemonic,
