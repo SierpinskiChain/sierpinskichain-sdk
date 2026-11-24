@@ -1,5 +1,6 @@
 export { SierpinskiClient, RpcResponseError, RpcHttpError, RpcNetworkError, } from "./client.js";
 export { HdWallet } from "./wallet.js";
+export { entropyToMnemonicBip39, mnemonicToEntropyBip39, isValidBip39Mnemonic, mnemonicToSeedBip39, BIP39_WORDLIST, BIP39_WORD_COUNT, bip39WordIndex, BIP39_MAX_MNEMONIC_WORDS, BIP39_SEED_LEN, BIP39_PBKDF2_ROUNDS, } from "./bip39.js";
 export { ContractClient } from "./contract.js";
 export { StorageClient } from "./storage.js";
 export { AiClient } from "./ai.js";
@@ -11,7 +12,7 @@ export { SIG_VERSION_LEGACY, SIG_VERSION_V2, DOMAIN_PREFIX, DomainTag, transferP
 export { MpcClient } from "./mpc-client.js";
 export { MpcError, isMpcError, asMpcError, normalizeMpcErrorCode, MPC_ERROR_CODES, MPC_ERROR_STATUS, MPC_SIGN_KINDS, MPC_STEP_UP_MODES, MAX_SIGNERS, } from "./mpc-types.js";
 export { envelopePreimage, computeBindingHash, withBinding, assertClientBinding, transferEnvelope, tokenTransferEnvelope, contractCallEnvelope, treasuryExecEnvelope, randomRequestId, } from "./mpc-envelope.js";
-export { deriveBackupKey, sealBytes, openBytes, exportShareBackup, importShareBackup, verifyShareBackup, rotateBackupMnemonic, shareAad, BACKUP_VERSION, } from "./mpc-backup.js";
+export { deriveBackupKey, sealBytes, openBytes, exportShareBackup, importShareBackup, verifyShareBackup, rotateBackupMnemonic, createBackupSet, verifyBackupSet, encodeBackupSet, decodeBackupSet, shareAad, BACKUP_VERSION, } from "./mpc-backup.js";
 export { isWebAuthnAvailable, isPlatformAuthenticatorAvailable, createPrfCredential, getPrfOutput, derivePrfWrapKey, derivePasscodeKey, unwrapClientShare, sealedShareSecrets, encodeSealedShare, decodeSealedShare, } from "./mpc-webauthn.js";
 export { MpcSigner, createMpcSigner, UnavailableDeviceBackend, sealClientShare, } from "./wallet-frost.js";
 //# sourceMappingURL=index.js.map

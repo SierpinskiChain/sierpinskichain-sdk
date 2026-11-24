@@ -42,6 +42,31 @@ export declare function verifyShareBackup(backup: ShareBackup, mnemonic: string)
  * group key are unchanged — only the backup-encryption key changes.
  */
 export declare function rotateBackupMnemonic(backup: ShareBackup, oldMnemonic: string, newMnemonic: string, createdAtMs?: number): Promise<ShareBackup>;
+/**
+ * Two or more independently-salted encryptions of the same `D1` share. A single
+ * backup is a single point of failure (one lost piece of paper, one corrupt
+ * file); the kit requires at least two copies.
+ */
+export interface BackupSet {
+    version: 1;
+    account: string;
+    group_pubkey: string;
+    policy_id: string;
+    created_at_ms: number;
+    backups: ShareBackup[];
+}
+/** Create a backup kit with `copies` independently-salted backups (min 2). */
+export declare function createBackupSet(share: Uint8Array, mnemonic: string, meta: ShareBackupMeta, copies?: number, createdAtMs?: number): Promise<BackupSet>;
+/** Verify every copy; `ok` requires all copies to open under `mnemonic`. */
+export declare function verifyBackupSet(set: BackupSet, mnemonic: string): Promise<{
+    ok: boolean;
+    valid: number;
+    total: number;
+}>;
+/** Serialize a kit for storage (contains ciphertext only, never the share). */
+export declare function encodeBackupSet(set: BackupSet): string;
+/** Parse and validate a stored kit. */
+export declare function decodeBackupSet(raw: string | Record<string, unknown>): BackupSet;
 /** Additional authenticated data binding a sealed share to its account/group. */
 export declare function shareAad(meta: ShareBackupMeta): Uint8Array;
 //# sourceMappingURL=mpc-backup.d.ts.map

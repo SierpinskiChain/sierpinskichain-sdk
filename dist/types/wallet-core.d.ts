@@ -1,27 +1,51 @@
 import type { HdKey } from "./wallet-slip0010.js";
 import type { AddressVersion } from "./wallet-slip0010.js";
 import type { SignedTx } from "./wallet-transaction.js";
+/**
+ * How a wallet's 64-byte seed is derived from its mnemonic.
+ *
+ * - `legacy-sp-v1`: `HMAC-SHA512("Sierpinski seed v1", 16-byte entropy)`.
+ *   Existing wallets MUST keep this; changing it changes every address.
+ * - `bip39`: `PBKDF2-HMAC-SHA512(NFKD(mnemonic), "mnemonic"+passphrase, 2048)`.
+ */
+export type SeedFormat = "legacy-sp-v1" | "bip39";
 export declare class HdWallet {
     #private;
     private constructor();
     /** Address width used for derivation and signing (1 = 12 chars, 2 = 22). */
     get addressVersion(): AddressVersion;
+    /** Seed derivation format for this wallet. */
+    get seedFormat(): SeedFormat;
+    get isBip39(): boolean;
     /** Create a new random wallet. `version` selects the address width (default 2). */
     static generate(version?: AddressVersion): HdWallet;
     /**
-     * Restore a wallet from a 16-word (legacy) or 17-word (checksummed) mnemonic.
-     * Returns null if any word is invalid or the checksum does not match (P18-T13).
+     * Create a new BIP39 wallet (12 words / 128-bit by default). Phase 2 helper;
+     * the default `generate()` still creates a legacy wallet until the UI switch.
      */
-    static fromMnemonic(words: string[], version?: AddressVersion): HdWallet | null;
-    /** Create a wallet from raw 16-byte entropy. */
+    static generateBip39(version?: AddressVersion, entropyBytes?: 16 | 20 | 24 | 28 | 32, passphrase?: string): HdWallet;
+    /**
+     * Restore a wallet from any supported mnemonic: 16/17-word legacy (custom
+     * list) or 12/15/18/21/24-word BIP39. The format is detected and recorded.
+     * Returns null if no format validates.
+     */
+    static fromMnemonic(words: string[], version?: AddressVersion, passphrase?: string): HdWallet | null;
+    /** Restore a BIP39 wallet explicitly (12/15/18/21/24 words). */
+    static fromBip39Mnemonic(words: string[], version?: AddressVersion, passphrase?: string): HdWallet | null;
+    /** Create a wallet from raw 16-byte legacy entropy. */
     static fromEntropy(entropy: Uint8Array, version?: AddressVersion): HdWallet;
-    /** Return the 16-word mnemonic for this wallet. */
+    /** Create a wallet from raw BIP39 entropy (16/20/24/28/32 bytes). */
+    static fromBip39Entropy(entropy: Uint8Array, version?: AddressVersion, passphrase?: string): HdWallet;
+    /** Return the wallet's mnemonic words (BIP39 or legacy according to format). */
     get mnemonicWords(): string[];
     /** Return the mnemonic as a space-separated string. */
     get mnemonic(): string;
-    /** Return the checksummed 17-word mnemonic (recommended for new backups). */
+    /**
+     * Return the recommended backup phrase: the 17-word checksummed form for
+     * legacy wallets, or the BIP39 phrase (which has its own checksum).
+     */
     get checkedMnemonicWords(): string[];
-    /** Return the checksummed mnemonic as a space-separated string. */
+    /** Return the recommended backup phrase as a string. */
     get checkedMnemonic(): string;
     /** Derive (and cache) the HD key for account `index`. */
     deriveAccount(index: number): HdKey;
@@ -41,7 +65,7 @@ export declare class HdWallet {
     estimateFee(_amount: bigint): bigint;
     /** Export mnemonic as newline-terminated space-separated words (wallet file format). */
     toFileString(): string;
-    /** Parse a wallet file string back into an HdWallet. */
+    /** Parse a wallet file string back into an HdWallet (legacy or BIP39). */
     static fromFileString(content: string): HdWallet | null;
 }
 //# sourceMappingURL=wallet-core.d.ts.map

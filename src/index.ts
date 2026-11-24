@@ -5,6 +5,7 @@ export {
   RpcNetworkError,
 } from "./client.js";
 export { HdWallet } from "./wallet.js";
+export type { SeedFormat } from "./wallet-core.js";
 export {
   entropyToMnemonicBip39,
   mnemonicToEntropyBip39,

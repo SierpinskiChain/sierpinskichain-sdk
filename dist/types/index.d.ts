@@ -1,5 +1,7 @@
 export { SierpinskiClient, RpcResponseError, RpcHttpError, RpcNetworkError, } from "./client.js";
 export { HdWallet } from "./wallet.js";
+export type { SeedFormat } from "./wallet-core.js";
+export { entropyToMnemonicBip39, mnemonicToEntropyBip39, isValidBip39Mnemonic, mnemonicToSeedBip39, BIP39_WORDLIST, BIP39_WORD_COUNT, bip39WordIndex, BIP39_MAX_MNEMONIC_WORDS, BIP39_SEED_LEN, BIP39_PBKDF2_ROUNDS, } from "./bip39.js";
 export { ContractClient } from "./contract.js";
 export { StorageClient } from "./storage.js";
 export { AiClient } from "./ai.js";
@@ -22,8 +24,8 @@ export { MpcError, isMpcError, asMpcError, normalizeMpcErrorCode, MPC_ERROR_CODE
 export type { MpcErrorCode, SignKind, StepUpMode, TransferPayload, TokenTransferPayload, ContractCallPayload, TreasuryExecPayload, SignPayload, SignBinding, SessionClaim, RequestThreshold, SignRequestEnvelope, SignResult, AccountKind, MpcAccount, MpcSession, } from "./mpc-types.js";
 export { envelopePreimage, computeBindingHash, withBinding, assertClientBinding, transferEnvelope, tokenTransferEnvelope, contractCallEnvelope, treasuryExecEnvelope, randomRequestId, } from "./mpc-envelope.js";
 export type { EnvelopeDefaults } from "./mpc-envelope.js";
-export { deriveBackupKey, sealBytes, openBytes, exportShareBackup, importShareBackup, verifyShareBackup, rotateBackupMnemonic, shareAad, BACKUP_VERSION, } from "./mpc-backup.js";
-export type { EncryptedShareBlob, ShareBackup, ShareBackupMeta } from "./mpc-backup.js";
+export { deriveBackupKey, sealBytes, openBytes, exportShareBackup, importShareBackup, verifyShareBackup, rotateBackupMnemonic, createBackupSet, verifyBackupSet, encodeBackupSet, decodeBackupSet, shareAad, BACKUP_VERSION, } from "./mpc-backup.js";
+export type { EncryptedShareBlob, ShareBackup, ShareBackupMeta, BackupSet, } from "./mpc-backup.js";
 export { isWebAuthnAvailable, isPlatformAuthenticatorAvailable, createPrfCredential, getPrfOutput, derivePrfWrapKey, derivePasscodeKey, unwrapClientShare, sealedShareSecrets, encodeSealedShare, decodeSealedShare, } from "./mpc-webauthn.js";
 export type { PrfCredentialOptions, PrfCredential, SealedClientShare, } from "./mpc-webauthn.js";
 export { MpcSigner, createMpcSigner, UnavailableDeviceBackend, sealClientShare, } from "./wallet-frost.js";

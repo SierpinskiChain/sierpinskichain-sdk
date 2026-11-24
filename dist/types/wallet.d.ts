@@ -1,4 +1,5 @@
 export { HdWallet } from "./wallet-core.js";
+export type { SeedFormat } from "./wallet-core.js";
 export type { SignedTx } from "./wallet-transaction.js";
 export { signTransaction, verifyTransaction, signCallerAuth, toHex, fromHex, signingBytes, signingBytesV2, } from "./wallet-transaction.js";
 export type { SignedCallerAuth, SignOptions } from "./wallet-transaction.js";

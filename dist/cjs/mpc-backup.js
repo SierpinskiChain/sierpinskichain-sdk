@@ -8,6 +8,10 @@ exports.exportShareBackup = exportShareBackup;
 exports.importShareBackup = importShareBackup;
 exports.verifyShareBackup = verifyShareBackup;
 exports.rotateBackupMnemonic = rotateBackupMnemonic;
+exports.createBackupSet = createBackupSet;
+exports.verifyBackupSet = verifyBackupSet;
+exports.encodeBackupSet = encodeBackupSet;
+exports.decodeBackupSet = decodeBackupSet;
 exports.shareAad = shareAad;
 /**
  * Encrypted client-share (`D1`) backup (MPC.md §8.3).
@@ -118,6 +122,60 @@ async function rotateBackupMnemonic(backup, oldMnemonic, newMnemonic, createdAtM
         policyId: backup.policy_id,
     };
     return exportShareBackup(share, newMnemonic, meta, createdAtMs);
+}
+/** Create a backup kit with `copies` independently-salted backups (min 2). */
+async function createBackupSet(share, mnemonic, meta, copies = 2, createdAtMs = Date.now()) {
+    if (!Number.isInteger(copies) || copies < 2) {
+        (0, mpc_types_js_1.mpcFail)("INVALID_ENVELOPE", "a backup kit requires at least two copies");
+    }
+    const backups = [];
+    for (let i = 0; i < copies; i++) {
+        backups.push(await exportShareBackup(share, mnemonic, meta, createdAtMs));
+    }
+    return {
+        version: 1,
+        account: meta.account,
+        group_pubkey: meta.groupPubkeyHex.toLowerCase(),
+        policy_id: meta.policyId,
+        created_at_ms: createdAtMs,
+        backups,
+    };
+}
+/** Verify every copy; `ok` requires all copies to open under `mnemonic`. */
+async function verifyBackupSet(set, mnemonic) {
+    let valid = 0;
+    for (const backup of set.backups) {
+        if (await verifyShareBackup(backup, mnemonic))
+            valid += 1;
+    }
+    return { ok: valid === set.backups.length, valid, total: set.backups.length };
+}
+/** Serialize a kit for storage (contains ciphertext only, never the share). */
+function encodeBackupSet(set) {
+    return JSON.stringify(set);
+}
+/** Parse and validate a stored kit. */
+function decodeBackupSet(raw) {
+    let value = raw;
+    if (typeof raw === "string") {
+        try {
+            value = JSON.parse(raw);
+        }
+        catch {
+            (0, mpc_types_js_1.mpcFail)("INVALID_ENVELOPE", "backup kit is not valid JSON");
+        }
+    }
+    const o = value;
+    if (!o ||
+        o.version !== 1 ||
+        typeof o.account !== "string" ||
+        typeof o.group_pubkey !== "string" ||
+        typeof o.policy_id !== "string" ||
+        !Array.isArray(o.backups) ||
+        o.backups.length < 2) {
+        (0, mpc_types_js_1.mpcFail)("INVALID_ENVELOPE", "backup kit is missing required fields or copies");
+    }
+    return o;
 }
 /** Additional authenticated data binding a sealed share to its account/group. */
 function shareAad(meta) {
