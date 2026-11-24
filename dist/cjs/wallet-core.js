@@ -16,26 +16,41 @@ class HdWallet {
     #entropy;
     #keys = new Map();
     #nonce = 0n;
-    constructor(entropy) {
+    /**
+     * Address width for this wallet. Defaults to v2 (22 chars, 128-bit), which
+     * is the Mainnet recommendation. Signing and address derivation always use
+     * the same version, so the signed preimage's `from` matches the address the
+     * wallet reports.
+     */
+    #addressVersion = 2;
+    constructor(entropy, version = 2) {
         this.#entropy = entropy;
+        this.#addressVersion = version;
+    }
+    /** Address width used for derivation and signing (1 = 12 chars, 2 = 22). */
+    get addressVersion() {
+        return this.#addressVersion;
     }
     // ── Factories ───────────────────────────────────────────────────────────────
-    /** Create a new random wallet. */
-    static generate() {
-        return new HdWallet((0, wallet_mnemonic_js_1.generateEntropy)());
+    /** Create a new random wallet. `version` selects the address width (default 2). */
+    static generate(version = 2) {
+        return new HdWallet((0, wallet_mnemonic_js_1.generateEntropy)(), version);
     }
-    /** Restore a wallet from a 16-word mnemonic. Returns null if any word is invalid. */
-    static fromMnemonic(words) {
-        const entropy = (0, wallet_mnemonic_js_1.mnemonicToEntropy)(words);
+    /**
+     * Restore a wallet from a 16-word (legacy) or 17-word (checksummed) mnemonic.
+     * Returns null if any word is invalid or the checksum does not match (P18-T13).
+     */
+    static fromMnemonic(words, version = 2) {
+        const entropy = (0, wallet_mnemonic_js_1.mnemonicToEntropyAny)(words);
         if (!entropy)
             return null;
-        return new HdWallet(entropy);
+        return new HdWallet(entropy, version);
     }
     /** Create a wallet from raw 16-byte entropy. */
-    static fromEntropy(entropy) {
+    static fromEntropy(entropy, version = 2) {
         if (entropy.length !== 16)
             throw new RangeError("entropy must be 16 bytes");
-        return new HdWallet(new Uint8Array(entropy));
+        return new HdWallet(new Uint8Array(entropy), version);
     }
     // ── Mnemonic ─────────────────────────────────────────────────────────────────
     /** Return the 16-word mnemonic for this wallet. */
@@ -45,6 +60,14 @@ class HdWallet {
     /** Return the mnemonic as a space-separated string. */
     get mnemonic() {
         return this.mnemonicWords.join(" ");
+    }
+    /** Return the checksummed 17-word mnemonic (recommended for new backups). */
+    get checkedMnemonicWords() {
+        return (0, wallet_mnemonic_js_1.entropyToMnemonicChecked)(this.#entropy);
+    }
+    /** Return the checksummed mnemonic as a space-separated string. */
+    get checkedMnemonic() {
+        return this.checkedMnemonicWords.join(" ");
     }
     // ── Key/address derivation ────────────────────────────────────────────────
     /** Derive (and cache) the HD key for account `index`. */
@@ -58,9 +81,13 @@ class HdWallet {
         this.#keys.set(index, key);
         return key;
     }
+    /** Address for `key` at this wallet's configured width. */
+    #addressFor(key) {
+        return this.#addressVersion === 2 ? (0, wallet_slip0010_js_1.toAddressV2)(key) : (0, wallet_slip0010_js_1.toAddress)(key);
+    }
     /** Return the .sp address for account `index`. */
     address(index) {
-        return (0, wallet_slip0010_js_1.toAddress)(this.deriveAccount(index));
+        return this.#addressFor(this.deriveAccount(index));
     }
     /** Return the hex-encoded public key for account `index`. */
     publicKey(index) {
@@ -74,7 +101,7 @@ class HdWallet {
      */
     sign(fromIndex, to, amount) {
         const key = this.deriveAccount(fromIndex);
-        const from = (0, wallet_slip0010_js_1.toAddress)(key);
+        const from = this.#addressFor(key);
         this.#nonce++;
         return (0, wallet_transaction_js_1.signTransaction)(key, from, to, amount, this.#nonce);
     }

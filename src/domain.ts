@@ -29,6 +29,7 @@ export const DomainTag = {
   btcWithdraw: 7,
   storagePor: 8,
   tokenTransfer: 9,
+  blockProposal: 10,
 } as const;
 
 const UTF8 = new TextEncoder();
@@ -133,6 +134,26 @@ export function callerAuthPreimage(
     u64le(principal),
     u64le(BigInt(timestampMs)),
     u64le(nonce),
+  ]);
+}
+
+/**
+ * v2 MPC threshold-execution preimage (mirrors `domain.zig`
+ * `mpcThresholdPreimage`): header || account_id || tx_id || type || data.
+ */
+export function mpcThresholdPreimage(
+  chainId: bigint,
+  accountId: bigint,
+  txId: bigint,
+  proposalType: number,
+  data: Uint8Array,
+): Uint8Array {
+  return concat([
+    header(DomainTag.mpcThreshold, chainId),
+    u64le(accountId),
+    u64le(txId),
+    Uint8Array.of(proposalType & 0xff),
+    lp2(data),
   ]);
 }
 

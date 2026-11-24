@@ -5,6 +5,18 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
 ## Unreleased
 
 ### Added
+- **MPC (threshold signing) surface** — additive; single-key signing is unchanged:
+  - `@sierpinskichain/sdk/mpc`: `MpcClient` (coordinator transport + in-memory
+    sessions), envelope binding (byte-compatible with `services/mpc`), typed
+    `MpcError`/`MpcErrorCode`, encrypted `D1` backup, WebAuthn PRF helpers, and
+    `createMpcSigner`.
+  - `@sierpinskichain/sdk/wallet-frost`: `MpcSigner`, `Signer`, and the
+    `FrostDeviceBackend` seam. No hand-rolled FROST: without an audited backend
+    round participation fails closed (`BACKEND_UNAVAILABLE`).
+  - `@sierpinskichain/sdk/mpc-react`: `useMpcSession()` hook.
+  - `signTransactionWithMpc()` / `signContractCallWithMpc()`.
+  - `TriWalletProvider.getAccountKind()` / `openMpcSession()`; `TriWalletState`
+    gains `accountKind` and `stepUpPending`.
 - Redirect-based TriWallet connection flow for installed PWAs and Safari
   "Add to Dock" apps (where the popup loses `window.opener`):
   - `isStandalonePwa()`, `shouldUseRedirectFlow()`

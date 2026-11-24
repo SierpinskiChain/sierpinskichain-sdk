@@ -10,12 +10,19 @@
  */
 import { type ReactNode } from "react";
 import type { TriWalletConnectResult } from "./triwallet.js";
+import type { AccountKind } from "./mpc-types.js";
 export interface TriWalletState {
     accounts: string[];
     isConnecting: boolean;
     error: string | null;
+    /** `unknown` until the dApp asks the wallet (`spc_getAccountKind`). */
+    accountKind: AccountKind | "unknown";
+    /** True while a biometric/quorum step-up is in flight. */
+    stepUpPending: boolean;
     connect: (walletUrl?: string, challenge?: string) => Promise<TriWalletConnectResult>;
     disconnect: () => void;
+    setAccountKind: (kind: AccountKind | "unknown") => void;
+    setStepUpPending: (pending: boolean) => void;
 }
 interface TriWalletContextValue extends TriWalletState {
     ready: boolean;

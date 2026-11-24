@@ -1,19 +1,24 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.signingBytes = signingBytes;
+exports.signingBytesV2 = signingBytesV2;
 exports.signTransaction = signTransaction;
 exports.verifyTransaction = verifyTransaction;
+exports.signCallerAuth = signCallerAuth;
 exports.toHex = toHex;
 exports.fromHex = fromHex;
 exports.contractCallSigningMessage = contractCallSigningMessage;
 exports.signContractCall = signContractCall;
 exports.signContractCallWithWallet = signContractCallWithWallet;
+exports.signTransactionWithMpc = signTransactionWithMpc;
+exports.signContractCallWithMpc = signContractCallWithMpc;
 /**
  * Signed transaction format, matching the Zig wallet SignedTx struct.
  * All hex strings are lowercase.
  */
 const wallet_slip0010_js_1 = require("./wallet-slip0010.js");
-/** The bytes that are signed: from(15) + to(15) + amount(8 LE) + nonce(8 LE) */
+const domain_js_1 = require("./domain.js");
+/** The legacy (v1) bytes that are signed: from(15) + to(15) + amount(8 LE) + nonce(8 LE) */
 function signingBytes(from, to, amount, nonce) {
     const buf = new Uint8Array(46);
     const enc = new TextEncoder();
@@ -24,12 +29,19 @@ function signingBytes(from, to, amount, nonce) {
     view.setBigUint64(38, nonce, true /* little-endian */);
     return buf;
 }
+/** The v2 (chain-id domain-separated) bytes that are signed. */
+function signingBytesV2(chainId, from, to, amount, nonce) {
+    return (0, domain_js_1.transferPreimage)(chainId, from, to, amount, nonce);
+}
 /** Sign a transfer and return a SignedTx. */
-function signTransaction(key, from, to, amount, nonce) {
-    const msg = signingBytes(from, to, amount, nonce);
+function signTransaction(key, from, to, amount, nonce, opts = {}) {
+    const version = opts.version ?? domain_js_1.SIG_VERSION_LEGACY;
+    const msg = version === domain_js_1.SIG_VERSION_V2
+        ? signingBytesV2(opts.chainId ?? 0n, from, to, amount, nonce)
+        : signingBytes(from, to, amount, nonce);
     const sig = (0, wallet_slip0010_js_1.sign)(key, msg);
     const pub = (0, wallet_slip0010_js_1.toPublicKeyBytes)(key);
-    return {
+    const tx = {
         from,
         to,
         amount,
@@ -37,11 +49,16 @@ function signTransaction(key, from, to, amount, nonce) {
         signature: toHex(sig),
         pubkey: toHex(pub),
     };
+    if (version === domain_js_1.SIG_VERSION_V2)
+        tx.sig_version = domain_js_1.SIG_VERSION_V2;
+    return tx;
 }
 /** Verify a SignedTx signature. Returns true if valid. */
-function verifyTransaction(tx) {
+function verifyTransaction(tx, opts = {}) {
     try {
-        const msg = signingBytes(tx.from, tx.to, tx.amount, tx.nonce);
+        const msg = tx.sig_version === domain_js_1.SIG_VERSION_V2
+            ? signingBytesV2(opts.chainId ?? 0n, tx.from, tx.to, tx.amount, tx.nonce)
+            : signingBytes(tx.from, tx.to, tx.amount, tx.nonce);
         const sig = fromHex(tx.signature);
         const pub = fromHex(tx.pubkey);
         return (0, wallet_slip0010_js_1.verify)(sig, msg, pub);
@@ -49,6 +66,25 @@ function verifyTransaction(tx) {
     catch {
         return false;
     }
+}
+/**
+ * Sign an authenticated RPC caller (see `RpcServer.verifySignedCallerAuth`).
+ * Defaults to v2; pass `{ version: 1 }` during the migration window.
+ */
+function signCallerAuth(key, method, principal, nonce, opts = {}) {
+    const ts = opts.timestampMs ?? Date.now();
+    const version = opts.version ?? domain_js_1.SIG_VERSION_V2;
+    const msg = version === domain_js_1.SIG_VERSION_V2
+        ? (0, domain_js_1.callerAuthPreimage)(opts.chainId ?? 0n, method, principal, ts, BigInt(nonce))
+        : (0, domain_js_1.callerAuthSigningBytesLegacy)(method, principal, ts, BigInt(nonce));
+    const sig = (0, wallet_slip0010_js_1.sign)(key, msg);
+    return {
+        caller_pubkey: toHex((0, wallet_slip0010_js_1.toPublicKeyBytes)(key)),
+        caller_signature: toHex(sig),
+        caller_ts_ms: ts,
+        caller_nonce: nonce,
+        caller_sig_version: version,
+    };
 }
 // ── Hex helpers ───────────────────────────────────────────────────────────────
 function toHex(bytes) {
@@ -94,5 +130,21 @@ async function signContractCallWithWallet(signFn, pubkeyHex, contractSp, method,
         caller_ts_ms: ts,
         caller_nonce: nonce,
     };
+}
+// ── MPC (threshold) signing ──────────────────────────────────────────────────
+/**
+ * Sign a transfer with an MPC signer. Returns the same `SignedTx` shape as the
+ * single-key path, so node submission and callers are unchanged.
+ */
+async function signTransactionWithMpc(signer, from, to, amount, nonce) {
+    return signer.signTransaction(from, to, amount, nonce);
+}
+/**
+ * Sign a contract call with an MPC signer. The aggregate is a standard Ed25519
+ * signature over the same `contract|method|args|ts|nonce` bytes the node
+ * verifies for `callContract`.
+ */
+async function signContractCallWithMpc(signer, contractSp, method, args, nonce) {
+    return signer.signContractCall(contractSp, method, args, nonce);
 }
 //# sourceMappingURL=wallet-transaction.js.map

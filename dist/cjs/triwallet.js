@@ -1,14 +1,4 @@
 "use strict";
-/**
- * TriWallet connector — dApp wallet integration.
- *
- * Two transports are supported:
- *   1. Popup — opens TriWallet as a popup and communicates via postMessage.
- *   2. Redirect — navigates to TriWallet and back via URL (for PWAs and
- *      docked apps where `window.opener` is unavailable, e.g. Safari).
- *
- * Framework-agnostic. For React bindings, see ./triwallet-react.tsx.
- */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TriWalletProvider = exports.TRIWALLET_URL = void 0;
 exports.listenForWalletResponses = listenForWalletResponses;
@@ -302,6 +292,17 @@ class TriWalletProvider {
     }
     async createDid(address) {
         return connectToTriWallet(this.walletUrl, "spc_createDid", [address]);
+    }
+    /** How the wallet controls `address`: single key or a threshold group. */
+    async getAccountKind(address) {
+        return connectToTriWallet(this.walletUrl, "spc_getAccountKind", [address]);
+    }
+    /**
+     * Ask the wallet to open an MPC session (biometric/step-up handled inside
+     * the wallet). Returns the non-secret session summary — never the token.
+     */
+    async openMpcSession(params = {}) {
+        return connectToTriWallet(this.walletUrl, "spc_openMpcSession", [params]);
     }
     get accounts() {
         return this.connectedAccounts;

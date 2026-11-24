@@ -5,5 +5,13 @@ export { StorageClient } from "./storage.js";
 export { AiClient } from "./ai.js";
 export { TokenClient, tokenClient } from "./token.js";
 export { KvStore } from "./kv.js";
-export { signContractCall, signContractCallWithWallet, contractCallSigningMessage } from "./wallet-transaction.js";
+export { signContractCall, signContractCallWithWallet, signTransactionWithMpc, signContractCallWithMpc, contractCallSigningMessage, signingBytes, signingBytesV2, signTransaction, verifyTransaction, signCallerAuth, toHex, fromHex, } from "./wallet-transaction.js";
+export { SIG_VERSION_LEGACY, SIG_VERSION_V2, DOMAIN_PREFIX, DomainTag, transferPreimage, tokenTransferPreimage, callerAuthPreimage, callerAuthSigningBytesLegacy, mpcThresholdPreimage, issuerIdFromPublicKey, } from "./domain.js";
+// ── MPC (threshold signing) ──────────────────────────────────────────────────
+export { MpcClient } from "./mpc-client.js";
+export { MpcError, isMpcError, asMpcError, normalizeMpcErrorCode, MPC_ERROR_CODES, MPC_ERROR_STATUS, MPC_SIGN_KINDS, MPC_STEP_UP_MODES, MAX_SIGNERS, } from "./mpc-types.js";
+export { envelopePreimage, computeBindingHash, withBinding, assertClientBinding, transferEnvelope, tokenTransferEnvelope, contractCallEnvelope, treasuryExecEnvelope, randomRequestId, } from "./mpc-envelope.js";
+export { deriveBackupKey, sealBytes, openBytes, exportShareBackup, importShareBackup, verifyShareBackup, rotateBackupMnemonic, shareAad, BACKUP_VERSION, } from "./mpc-backup.js";
+export { isWebAuthnAvailable, isPlatformAuthenticatorAvailable, createPrfCredential, getPrfOutput, derivePrfWrapKey, derivePasscodeKey, unwrapClientShare, sealedShareSecrets, encodeSealedShare, decodeSealedShare, } from "./mpc-webauthn.js";
+export { MpcSigner, createMpcSigner, UnavailableDeviceBackend, sealClientShare, } from "./wallet-frost.js";
 //# sourceMappingURL=index.js.map

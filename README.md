@@ -40,7 +40,38 @@ import { ContractClient } from "@sierpinskichain/sdk/contract";
 import { StorageClient } from "@sierpinskichain/sdk/storage";
 import { AiClient } from "@sierpinskichain/sdk/ai";
 import { WalletPanel } from "@sierpinskichain/sdk/wallet-ui";
+import { MpcClient, createMpcSigner } from "@sierpinskichain/sdk/mpc";
 ```
+
+## MPC (threshold signing)
+
+MPC accounts sign the same `SignedTx` / `SignedContractCall` shapes as
+single-key accounts, so node submission is unchanged:
+
+```ts
+import { MpcClient, createMpcSigner, transferEnvelope } from "@sierpinskichain/sdk/mpc";
+
+const client = new MpcClient({
+  coordinatorUrl: "https://mpc.bank.example",
+  authToken: deviceToken,
+});
+client.openSession({ autoApprove: true });
+
+const signer = createMpcSigner({
+  account: "6twJ7NGdpFm73sgy4jbmtp.sp",
+  groupPubkeyHex: "00…1f", // 32-byte FROST group key
+  policyId: "group:42",
+  client,
+});
+
+const tx = await signer.signTransaction("6twJ7NGdpFm73sgy4jbmtp.sp", recipient, 1_000n, nonce);
+await spc.sendTransaction(tx);
+```
+
+The SDK does **not** implement FROST. Round participation is delegated to an
+audited `FrostDeviceBackend`; without one it fails closed with
+`BACKEND_UNAVAILABLE`. The mnemonic is a backup-encryption key (`mpc-backup`),
+not a share, and can be rotated without changing the address.
 
 ## TriWallet (dApp wallet connection)
 

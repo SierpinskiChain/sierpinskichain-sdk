@@ -21,10 +21,29 @@ export declare function sign(key: HdKey, message: Uint8Array): Uint8Array;
 /** Verify an ed25519 signature. */
 export declare function verify(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): boolean;
 /**
- * Compute the Sierpinski address: Base58 of Blake3(pubkey)[0..10] + ".sp" (12 chars)
+ * Compute the Sierpinski v1 address: Base58 of Blake3(pubkey)[0..10] + ".sp"
+ * (12 chars, ~80-bit space). Kept for the dual-accept window.
  * e.g. "AGjXpZq4RmTf.sp"
  */
 export declare function toAddress(key: HdKey): string;
+/** v2 address body length (22 Base58 chars, 128-bit space). */
+export declare const V2_ADDRESS_LEN = 22;
+/**
+ * Compute the Sierpinski v2 address:
+ * `Base58(Blake3("sierpinski-address-v2" || pubkey)[0..16])`, normalised to
+ * exactly 22 characters with base58 `1` padding, plus ".sp" (25 chars total).
+ *
+ * Must match `address.pubkeyToAddressV2` in the Zig node byte-for-byte.
+ */
+export declare function toAddressV2(key: HdKey): string;
+/** v2 address for raw 32-byte public key material (cross-language KAT hook). */
+export declare function pubkeyToAddressV2(pubkey: Uint8Array): string;
+/** Address format used for newly created accounts. */
+export type AddressVersion = 1 | 2;
+/** Derive the address for `key` at the requested width. */
+export declare function toAddressVersioned(key: HdKey, version: AddressVersion): string;
+/** True for a well-formed v1 (15) or v2 (25) `.sp` address. */
+export declare function isValidAddress(addr: string): boolean;
 /** Stretch 16-byte entropy to a 64-byte seed (matches Zig wallet). */
 export declare function seedFromEntropy(entropy: Uint8Array): Uint8Array;
 //# sourceMappingURL=wallet-slip0010.d.ts.map

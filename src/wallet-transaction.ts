@@ -216,3 +216,34 @@ export async function signContractCallWithWallet(
     caller_nonce: nonce,
   };
 }
+
+// ── MPC (threshold) signing ──────────────────────────────────────────────────
+
+/**
+ * Sign a transfer with an MPC signer. Returns the same `SignedTx` shape as the
+ * single-key path, so node submission and callers are unchanged.
+ */
+export async function signTransactionWithMpc(
+  signer: import("./wallet-frost.js").MpcSigner,
+  from: string,
+  to: string,
+  amount: bigint,
+  nonce: bigint,
+): Promise<SignedTx> {
+  return signer.signTransaction(from, to, amount, nonce);
+}
+
+/**
+ * Sign a contract call with an MPC signer. The aggregate is a standard Ed25519
+ * signature over the same `contract|method|args|ts|nonce` bytes the node
+ * verifies for `callContract`.
+ */
+export async function signContractCallWithMpc(
+  signer: import("./wallet-frost.js").MpcSigner,
+  contractSp: string,
+  method: string,
+  args: string,
+  nonce: number,
+): Promise<SignedContractCall> {
+  return signer.signContractCall(contractSp, method, args, nonce);
+}

@@ -1,18 +1,28 @@
 import type { HdKey } from "./wallet-slip0010.js";
+import type { AddressVersion } from "./wallet-slip0010.js";
 import type { SignedTx } from "./wallet-transaction.js";
 export declare class HdWallet {
     #private;
     private constructor();
-    /** Create a new random wallet. */
-    static generate(): HdWallet;
-    /** Restore a wallet from a 16-word mnemonic. Returns null if any word is invalid. */
-    static fromMnemonic(words: string[]): HdWallet | null;
+    /** Address width used for derivation and signing (1 = 12 chars, 2 = 22). */
+    get addressVersion(): AddressVersion;
+    /** Create a new random wallet. `version` selects the address width (default 2). */
+    static generate(version?: AddressVersion): HdWallet;
+    /**
+     * Restore a wallet from a 16-word (legacy) or 17-word (checksummed) mnemonic.
+     * Returns null if any word is invalid or the checksum does not match (P18-T13).
+     */
+    static fromMnemonic(words: string[], version?: AddressVersion): HdWallet | null;
     /** Create a wallet from raw 16-byte entropy. */
-    static fromEntropy(entropy: Uint8Array): HdWallet;
+    static fromEntropy(entropy: Uint8Array, version?: AddressVersion): HdWallet;
     /** Return the 16-word mnemonic for this wallet. */
     get mnemonicWords(): string[];
     /** Return the mnemonic as a space-separated string. */
     get mnemonic(): string;
+    /** Return the checksummed 17-word mnemonic (recommended for new backups). */
+    get checkedMnemonicWords(): string[];
+    /** Return the checksummed mnemonic as a space-separated string. */
+    get checkedMnemonic(): string;
     /** Derive (and cache) the HD key for account `index`. */
     deriveAccount(index: number): HdKey;
     /** Return the .sp address for account `index`. */

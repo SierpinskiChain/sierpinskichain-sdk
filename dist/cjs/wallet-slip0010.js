@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ADDRESS_LEN = exports.COIN_TYPE = exports.HARDENED = void 0;
+exports.V2_ADDRESS_LEN = exports.ADDRESS_LEN = exports.COIN_TYPE = exports.HARDENED = void 0;
 exports.masterFromSeed = masterFromSeed;
 exports.deriveChild = deriveChild;
 exports.derivePath = derivePath;
@@ -8,6 +8,10 @@ exports.toPublicKeyBytes = toPublicKeyBytes;
 exports.sign = sign;
 exports.verify = verify;
 exports.toAddress = toAddress;
+exports.toAddressV2 = toAddressV2;
+exports.pubkeyToAddressV2 = pubkeyToAddressV2;
+exports.toAddressVersioned = toAddressVersioned;
+exports.isValidAddress = isValidAddress;
 exports.seedFromEntropy = seedFromEntropy;
 /**
  * SLIP-0010 hierarchical key derivation for ed25519.
@@ -68,7 +72,8 @@ function verify(signature, message, publicKey) {
 }
 // ── Address derivation ────────────────────────────────────────────────────────
 /**
- * Compute the Sierpinski address: Base58 of Blake3(pubkey)[0..10] + ".sp" (12 chars)
+ * Compute the Sierpinski v1 address: Base58 of Blake3(pubkey)[0..10] + ".sp"
+ * (12 chars, ~80-bit space). Kept for the dual-accept window.
  * e.g. "AGjXpZq4RmTf.sp"
  */
 function toAddress(key) {
@@ -76,6 +81,46 @@ function toAddress(key) {
     const hash = (0, blake3_1.blake3)(pubkey);
     const b58 = (0, base58_js_1.base58Encode)(hash.slice(0, 10));
     return `${b58.slice(0, 12)}.sp`;
+}
+/** v2 address body length (22 Base58 chars, 128-bit space). */
+exports.V2_ADDRESS_LEN = 22;
+/**
+ * Compute the Sierpinski v2 address:
+ * `Base58(Blake3("sierpinski-address-v2" || pubkey)[0..16])`, normalised to
+ * exactly 22 characters with base58 `1` padding, plus ".sp" (25 chars total).
+ *
+ * Must match `address.pubkeyToAddressV2` in the Zig node byte-for-byte.
+ */
+function toAddressV2(key) {
+    return pubkeyToAddressV2(toPublicKeyBytes(key));
+}
+/** v2 address for raw 32-byte public key material (cross-language KAT hook). */
+function pubkeyToAddressV2(pubkey) {
+    const domain = new TextEncoder().encode("sierpinski-address-v2");
+    const input = new Uint8Array(domain.length + pubkey.length);
+    input.set(domain, 0);
+    input.set(pubkey, domain.length);
+    const hash = (0, blake3_1.blake3)(input);
+    const b58 = (0, base58_js_1.base58Encode)(hash.slice(0, 16));
+    if (b58.length > exports.V2_ADDRESS_LEN)
+        throw new Error("v2 address encoding too long");
+    const padded = b58.padStart(exports.V2_ADDRESS_LEN, "1");
+    return `${padded}.sp`;
+}
+/** Derive the address for `key` at the requested width. */
+function toAddressVersioned(key, version) {
+    return version === 2 ? toAddressV2(key) : toAddress(key);
+}
+/** True for a well-formed v1 (15) or v2 (25) `.sp` address. */
+function isValidAddress(addr) {
+    const B58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
+    if (addr.endsWith(".sp")) {
+        const body = addr.slice(0, -3);
+        if (!B58.test(body))
+            return false;
+        return body.length === 12 || body.length === exports.V2_ADDRESS_LEN;
+    }
+    return false;
 }
 // ── Seed stretching ───────────────────────────────────────────────────────────
 /** Stretch 16-byte entropy to a 64-byte seed (matches Zig wallet). */

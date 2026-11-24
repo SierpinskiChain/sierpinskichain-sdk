@@ -114,6 +114,8 @@ export { KvStore } from "./kv.js";
 export {
   signContractCall,
   signContractCallWithWallet,
+  signTransactionWithMpc,
+  signContractCallWithMpc,
   contractCallSigningMessage,
   signingBytes,
   signingBytesV2,
@@ -133,6 +135,95 @@ export {
   tokenTransferPreimage,
   callerAuthPreimage,
   callerAuthSigningBytesLegacy,
+  mpcThresholdPreimage,
   issuerIdFromPublicKey,
 } from "./domain.js";
 export type { SigVersion } from "./domain.js";
+
+// ── MPC (threshold signing) ──────────────────────────────────────────────────
+export { MpcClient } from "./mpc-client.js";
+export type {
+  MpcClientConfig,
+  MpcCallerAuth,
+  OpenSessionOptions,
+  StepUpHandler,
+  SignCallOptions,
+  CoordinatorHealth,
+} from "./mpc-client.js";
+export {
+  MpcError,
+  isMpcError,
+  asMpcError,
+  normalizeMpcErrorCode,
+  MPC_ERROR_CODES,
+  MPC_ERROR_STATUS,
+  MPC_SIGN_KINDS,
+  MPC_STEP_UP_MODES,
+  MAX_SIGNERS,
+} from "./mpc-types.js";
+export type {
+  MpcErrorCode,
+  SignKind,
+  StepUpMode,
+  TransferPayload,
+  TokenTransferPayload,
+  ContractCallPayload,
+  TreasuryExecPayload,
+  SignPayload,
+  SignBinding,
+  SessionClaim,
+  RequestThreshold,
+  SignRequestEnvelope,
+  SignResult,
+  AccountKind,
+  MpcAccount,
+  MpcSession,
+} from "./mpc-types.js";
+export {
+  envelopePreimage,
+  computeBindingHash,
+  withBinding,
+  assertClientBinding,
+  transferEnvelope,
+  tokenTransferEnvelope,
+  contractCallEnvelope,
+  treasuryExecEnvelope,
+  randomRequestId,
+} from "./mpc-envelope.js";
+export type { EnvelopeDefaults } from "./mpc-envelope.js";
+export {
+  deriveBackupKey,
+  sealBytes,
+  openBytes,
+  exportShareBackup,
+  importShareBackup,
+  verifyShareBackup,
+  rotateBackupMnemonic,
+  shareAad,
+  BACKUP_VERSION,
+} from "./mpc-backup.js";
+export type { EncryptedShareBlob, ShareBackup, ShareBackupMeta } from "./mpc-backup.js";
+export {
+  isWebAuthnAvailable,
+  isPlatformAuthenticatorAvailable,
+  createPrfCredential,
+  getPrfOutput,
+  derivePrfWrapKey,
+  derivePasscodeKey,
+  unwrapClientShare,
+  sealedShareSecrets,
+  encodeSealedShare,
+  decodeSealedShare,
+} from "./mpc-webauthn.js";
+export type {
+  PrfCredentialOptions,
+  PrfCredential,
+  SealedClientShare,
+} from "./mpc-webauthn.js";
+export {
+  MpcSigner,
+  createMpcSigner,
+  UnavailableDeviceBackend,
+  sealClientShare,
+} from "./wallet-frost.js";
+export type { MpcSignerConfig, Signer, FrostDeviceBackend } from "./wallet-frost.js";

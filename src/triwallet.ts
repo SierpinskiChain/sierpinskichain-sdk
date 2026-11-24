@@ -8,6 +8,7 @@
  *
  * Framework-agnostic. For React bindings, see ./triwallet-react.tsx.
  */
+import type { AccountKind } from "./mpc-types.js";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -19,7 +20,9 @@ export type DappMethod =
   | "spc_hasSbt"
   | "spc_getBalance"
   | "spc_resolveName"
-  | "spc_createDid";
+  | "spc_createDid"
+  | "spc_getAccountKind"
+  | "spc_openMpcSession";
 
 export interface DappRequest {
   id: string;
@@ -422,6 +425,26 @@ export class TriWalletProvider {
 
   async createDid(address: string): Promise<string> {
     return connectToTriWallet(this.walletUrl, "spc_createDid", [address]) as Promise<string>;
+  }
+
+  /** How the wallet controls `address`: single key or a threshold group. */
+  async getAccountKind(address: string): Promise<AccountKind> {
+    return connectToTriWallet(this.walletUrl, "spc_getAccountKind", [address]) as Promise<AccountKind>;
+  }
+
+  /**
+   * Ask the wallet to open an MPC session (biometric/step-up handled inside
+   * the wallet). Returns the non-secret session summary — never the token.
+   */
+  async openMpcSession(params: {
+    account?: string;
+    autoApprove?: boolean;
+    stepUp?: string;
+  } = {}): Promise<{ expiresAtMs: number; stepUp: string }> {
+    return connectToTriWallet(this.walletUrl, "spc_openMpcSession", [params]) as Promise<{
+      expiresAtMs: number;
+      stepUp: string;
+    }>;
   }
 
   get accounts(): string[] {

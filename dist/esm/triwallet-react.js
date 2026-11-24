@@ -17,6 +17,8 @@ export function TriWalletProvider({ children }) {
     const [accounts, setAccounts] = useState([]);
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState(null);
+    const [accountKind, setAccountKind] = useState("unknown");
+    const [stepUpPending, setStepUpPending] = useState(false);
     const connect = useCallback(async (walletUrl) => {
         setIsConnecting(true);
         setError(null);
@@ -37,8 +39,21 @@ export function TriWalletProvider({ children }) {
     const disconnect = useCallback(() => {
         setAccounts([]);
         setError(null);
+        setAccountKind("unknown");
+        setStepUpPending(false);
     }, []);
-    return (_jsx(TriWalletContext.Provider, { value: { accounts, isConnecting, error, connect, disconnect, ready: true }, children: children }));
+    return (_jsx(TriWalletContext.Provider, { value: {
+            accounts,
+            isConnecting,
+            error,
+            accountKind,
+            stepUpPending,
+            connect,
+            disconnect,
+            setAccountKind,
+            setStepUpPending,
+            ready: true,
+        }, children: children }));
 }
 export function useTriWalletContext() {
     const ctx = useContext(TriWalletContext);
@@ -51,6 +66,8 @@ export function useTriWallet() {
     const [accounts, setAccounts] = useState([]);
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState(null);
+    const [accountKind, setAccountKind] = useState("unknown");
+    const [stepUpPending, setStepUpPending] = useState(false);
     const connect = useCallback(async (walletUrl) => {
         setIsConnecting(true);
         setError(null);
@@ -71,8 +88,20 @@ export function useTriWallet() {
     const disconnect = useCallback(() => {
         setAccounts([]);
         setError(null);
+        setAccountKind("unknown");
+        setStepUpPending(false);
     }, []);
-    return { accounts, isConnecting, error, connect, disconnect };
+    return {
+        accounts,
+        isConnecting,
+        error,
+        accountKind,
+        stepUpPending,
+        connect,
+        disconnect,
+        setAccountKind,
+        setStepUpPending,
+    };
 }
 // ── Listener component ───────────────────────────────────────────────────────
 export function TriWalletListener() {

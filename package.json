@@ -56,6 +56,21 @@
       "types": "./dist/types/kyc.d.ts",
       "import": "./dist/esm/kyc.js",
       "require": "./dist/cjs/kyc.js"
+    },
+    "./mpc": {
+      "types": "./dist/types/mpc.d.ts",
+      "import": "./dist/esm/mpc.js",
+      "require": "./dist/cjs/mpc.js"
+    },
+    "./wallet-frost": {
+      "types": "./dist/types/wallet-frost.d.ts",
+      "import": "./dist/esm/wallet-frost.js",
+      "require": "./dist/cjs/wallet-frost.js"
+    },
+    "./mpc-react": {
+      "types": "./dist/types/mpc-react.d.ts",
+      "import": "./dist/esm/mpc-react.js",
+      "require": "./dist/cjs/mpc-react.js"
     }
   },
   "files": [

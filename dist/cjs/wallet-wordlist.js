@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ENTROPY_BYTES = exports.MNEMONIC_WORDS = exports.WORD_COUNT = exports.WORD_LIST = void 0;
+exports.ENTROPY_BYTES = exports.MNEMONIC_WORDS_CHECKED = exports.MNEMONIC_WORDS = exports.WORD_COUNT = exports.WORD_LIST = void 0;
 exports.wordIndex = wordIndex;
 /**
  * 256-word list for Sierpinski HD wallet mnemonics.
@@ -75,6 +75,8 @@ exports.WORD_LIST = [
 ];
 exports.WORD_COUNT = 256;
 exports.MNEMONIC_WORDS = 16;
+/** 16 entropy words plus one checksum word (P18-T13). */
+exports.MNEMONIC_WORDS_CHECKED = 17;
 exports.ENTROPY_BYTES = 16;
 /** Return the index of a word, or -1 if not in the list. */
 function wordIndex(word) {
