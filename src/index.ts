@@ -199,10 +199,19 @@ export {
   importShareBackup,
   verifyShareBackup,
   rotateBackupMnemonic,
+  createBackupSet,
+  verifyBackupSet,
+  encodeBackupSet,
+  decodeBackupSet,
   shareAad,
   BACKUP_VERSION,
 } from "./mpc-backup.js";
-export type { EncryptedShareBlob, ShareBackup, ShareBackupMeta } from "./mpc-backup.js";
+export type {
+  EncryptedShareBlob,
+  ShareBackup,
+  ShareBackupMeta,
+  BackupSet,
+} from "./mpc-backup.js";
 export {
   isWebAuthnAvailable,
   isPlatformAuthenticatorAvailable,

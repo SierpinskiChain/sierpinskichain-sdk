@@ -179,6 +179,89 @@ export async function rotateBackupMnemonic(
   return exportShareBackup(share, newMnemonic, meta, createdAtMs);
 }
 
+// ── Backup kit (P14-T19) ─────────────────────────────────────────────────────
+
+/**
+ * Two or more independently-salted encryptions of the same `D1` share. A single
+ * backup is a single point of failure (one lost piece of paper, one corrupt
+ * file); the kit requires at least two copies.
+ */
+export interface BackupSet {
+  version: 1;
+  account: string;
+  group_pubkey: string;
+  policy_id: string;
+  created_at_ms: number;
+  backups: ShareBackup[];
+}
+
+/** Create a backup kit with `copies` independently-salted backups (min 2). */
+export async function createBackupSet(
+  share: Uint8Array,
+  mnemonic: string,
+  meta: ShareBackupMeta,
+  copies = 2,
+  createdAtMs: number = Date.now(),
+): Promise<BackupSet> {
+  if (!Number.isInteger(copies) || copies < 2) {
+    mpcFail("INVALID_ENVELOPE", "a backup kit requires at least two copies");
+  }
+  const backups: ShareBackup[] = [];
+  for (let i = 0; i < copies; i++) {
+    backups.push(await exportShareBackup(share, mnemonic, meta, createdAtMs));
+  }
+  return {
+    version: 1,
+    account: meta.account,
+    group_pubkey: meta.groupPubkeyHex.toLowerCase(),
+    policy_id: meta.policyId,
+    created_at_ms: createdAtMs,
+    backups,
+  };
+}
+
+/** Verify every copy; `ok` requires all copies to open under `mnemonic`. */
+export async function verifyBackupSet(
+  set: BackupSet,
+  mnemonic: string,
+): Promise<{ ok: boolean; valid: number; total: number }> {
+  let valid = 0;
+  for (const backup of set.backups) {
+    if (await verifyShareBackup(backup, mnemonic)) valid += 1;
+  }
+  return { ok: valid === set.backups.length, valid, total: set.backups.length };
+}
+
+/** Serialize a kit for storage (contains ciphertext only, never the share). */
+export function encodeBackupSet(set: BackupSet): string {
+  return JSON.stringify(set);
+}
+
+/** Parse and validate a stored kit. */
+export function decodeBackupSet(raw: string | Record<string, unknown>): BackupSet {
+  let value: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      mpcFail("INVALID_ENVELOPE", "backup kit is not valid JSON");
+    }
+  }
+  const o = value as Partial<BackupSet> | null;
+  if (
+    !o ||
+    o.version !== 1 ||
+    typeof o.account !== "string" ||
+    typeof o.group_pubkey !== "string" ||
+    typeof o.policy_id !== "string" ||
+    !Array.isArray(o.backups) ||
+    o.backups.length < 2
+  ) {
+    mpcFail("INVALID_ENVELOPE", "backup kit is missing required fields or copies");
+  }
+  return o as BackupSet;
+}
+
 /** Additional authenticated data binding a sealed share to its account/group. */
 export function shareAad(meta: ShareBackupMeta): Uint8Array {
   return concatBytes([

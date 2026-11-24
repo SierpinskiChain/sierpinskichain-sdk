@@ -19,9 +19,13 @@ import {
   type SignRequestEnvelope,
 } from "./mpc-types.js";
 import {
+  createBackupSet,
+  decodeBackupSet,
+  encodeBackupSet,
   exportShareBackup,
   importShareBackup,
   rotateBackupMnemonic,
+  verifyBackupSet,
   verifyShareBackup,
   type ShareBackup,
 } from "./mpc-backup.js";
@@ -300,6 +304,22 @@ describe("mpc-backup: mnemonic seals the client share", () => {
     expect(await verifyShareBackup(after, OTHER_MNEMONIC)).toBe(true);
     expect(await verifyShareBackup(after, MNEMONIC)).toBe(false);
     expect(Array.from(await importShareBackup(after, OTHER_MNEMONIC))).toEqual(Array.from(share));
+  });
+
+  test("a backup kit needs at least two independently salted copies", async () => {
+    expect(await codeOf(createBackupSet(share, MNEMONIC, meta, 1))).toBe("INVALID_ENVELOPE");
+
+    const kit = await createBackupSet(share, MNEMONIC, meta, 2, 99);
+    expect(kit.backups).toHaveLength(2);
+    expect(kit.backups[0]!.salt).not.toBe(kit.backups[1]!.salt);
+    expect(await verifyBackupSet(kit, MNEMONIC)).toEqual({ ok: true, valid: 2, total: 2 });
+
+    const tampered = { ...kit, backups: [kit.backups[0]!, { ...kit.backups[1]!, account: "other.sp" }] };
+    expect(await verifyBackupSet(tampered, MNEMONIC)).toEqual({ ok: false, valid: 1, total: 2 });
+
+    const roundTrip = decodeBackupSet(encodeBackupSet(kit));
+    expect(roundTrip.backups).toHaveLength(2);
+    expect(await verifyBackupSet(roundTrip, MNEMONIC)).toMatchObject({ ok: true });
   });
 });
 
