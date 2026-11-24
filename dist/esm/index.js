@@ -15,4 +15,6 @@ export { envelopePreimage, computeBindingHash, withBinding, assertClientBinding,
 export { deriveBackupKey, sealBytes, openBytes, exportShareBackup, importShareBackup, verifyShareBackup, rotateBackupMnemonic, createBackupSet, verifyBackupSet, encodeBackupSet, decodeBackupSet, shareAad, BACKUP_VERSION, } from "./mpc-backup.js";
 export { isWebAuthnAvailable, isPlatformAuthenticatorAvailable, createPrfCredential, getPrfOutput, derivePrfWrapKey, derivePasscodeKey, unwrapClientShare, sealedShareSecrets, encodeSealedShare, decodeSealedShare, } from "./mpc-webauthn.js";
 export { MpcSigner, createMpcSigner, UnavailableDeviceBackend, sealClientShare, } from "./wallet-frost.js";
+// ── Legacy (v1 → v2) migration planner/journal ──────────────────────────────
+export { amountAfterFee, contractCallMessage, journalProgress, markStep, nativeMigrationPreimage, newJournal, planMigration, resumeJournal, stepKey, tokenTransferArgs, transferFee, DEFAULT_FEE_BP, V1_ADDRESS_LEN, V2_FULL_LEN, } from "./legacy-migration.js";
 //# sourceMappingURL=index.js.map

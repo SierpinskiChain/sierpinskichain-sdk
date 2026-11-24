@@ -249,3 +249,31 @@ export {
   sealClientShare,
 } from "./wallet-frost.js";
 export type { MpcSignerConfig, Signer, FrostDeviceBackend } from "./wallet-frost.js";
+
+// ── Legacy (v1 → v2) migration planner/journal ──────────────────────────────
+export {
+  amountAfterFee,
+  contractCallMessage,
+  journalProgress,
+  markStep,
+  nativeMigrationPreimage,
+  newJournal,
+  planMigration,
+  resumeJournal,
+  stepKey,
+  tokenTransferArgs,
+  transferFee,
+  DEFAULT_FEE_BP,
+  V1_ADDRESS_LEN,
+  V2_FULL_LEN,
+} from "./legacy-migration.js";
+export type {
+  JournalStep,
+  MigrationInput,
+  MigrationJournal,
+  MigrationPlan,
+  MigrationStep,
+  StepKind,
+  StepStatus,
+  TokenHolding,
+} from "./legacy-migration.js";

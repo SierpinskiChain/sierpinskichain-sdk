@@ -30,4 +30,6 @@ export { isWebAuthnAvailable, isPlatformAuthenticatorAvailable, createPrfCredent
 export type { PrfCredentialOptions, PrfCredential, SealedClientShare, } from "./mpc-webauthn.js";
 export { MpcSigner, createMpcSigner, UnavailableDeviceBackend, sealClientShare, } from "./wallet-frost.js";
 export type { MpcSignerConfig, Signer, FrostDeviceBackend } from "./wallet-frost.js";
+export { amountAfterFee, contractCallMessage, journalProgress, markStep, nativeMigrationPreimage, newJournal, planMigration, resumeJournal, stepKey, tokenTransferArgs, transferFee, DEFAULT_FEE_BP, V1_ADDRESS_LEN, V2_FULL_LEN, } from "./legacy-migration.js";
+export type { JournalStep, MigrationInput, MigrationJournal, MigrationPlan, MigrationStep, StepKind, StepStatus, TokenHolding, } from "./legacy-migration.js";
 //# sourceMappingURL=index.d.ts.map
