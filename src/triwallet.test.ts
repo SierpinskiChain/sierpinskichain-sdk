@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  addressAliasMap,
   consumeWalletRedirect,
   isStandalonePwa,
+  normalizeConnectResult,
+  parseSendResult,
   parseSignResult,
   redirectConnect,
   redirectRequest,
   redirectSignMessage,
+  resolveConnectedAddress,
   shouldUseRedirectFlow,
 } from "./triwallet.js";
 
@@ -191,5 +195,65 @@ describe("consumeWalletRedirect", () => {
   test("returns null when there is no spc_response", () => {
     mockEnv("?foo=bar");
     expect(consumeWalletRedirect()).toBeNull();
+  });
+});
+
+describe("TriWallet v1→v2 migration compatibility", () => {
+  const V1 = "57UwQ6QfKqgK.sp";
+  const V2 = "6twJ7NGdpFm73sgy4jbmtp.sp";
+
+  test("normalizes a legacy bare string-array response", () => {
+    expect(normalizeConnectResult([V1])).toEqual({ accounts: [V1] });
+  });
+
+  test("normalizes the legacy { accounts } object", () => {
+    expect(normalizeConnectResult({ accounts: [V1] }).accounts).toEqual([V1]);
+  });
+
+  test("keeps aliases from an upgraded wallet", () => {
+    const result = normalizeConnectResult({
+      accounts: [V2],
+      legacyAccounts: [V1],
+      migratedFrom: { [V1]: V2 },
+      accountsDetailed: [{ address: V2, legacyAddress: V1, pubkey: "0xabc", spName: "alice.sp" }],
+      pubkey: "0xabc",
+      signature: "0xsig",
+    });
+
+    expect(result.accounts).toEqual([V2]);
+    expect(result.legacyAccounts).toEqual([V1]);
+    expect(result.accountsDetailed?.[0]).toEqual({
+      address: V2,
+      legacyAddress: V1,
+      pubkey: "0xabc",
+      spName: "alice.sp",
+    });
+    expect(addressAliasMap(result)).toEqual({ [V1]: V2 });
+  });
+
+  test("derives the alias map from per-account detail when no map is sent", () => {
+    const result = normalizeConnectResult({
+      accounts: [V2],
+      accountsDetailed: [{ address: V2, legacyAddress: V1 }],
+    });
+    expect(addressAliasMap(result)).toEqual({ [V1]: V2 });
+  });
+
+  test("resolves a stored v1 session to the current v2 address", () => {
+    const result = normalizeConnectResult({ accounts: [V2], migratedFrom: { [V1]: V2 } });
+    expect(resolveConnectedAddress(result, V1)).toBe(V2);
+    expect(resolveConnectedAddress(result, V2)).toBe(V2);
+    expect(resolveConnectedAddress(result, "unrelated0001.sp")).toBeNull();
+  });
+
+  test("parses send results from both shapes", () => {
+    expect(parseSendResult("0xhash")).toEqual({ hash: "0xhash" });
+    expect(parseSendResult({ hash: "0xhash", from: V2 })).toEqual({ hash: "0xhash", from: V2 });
+    expect(parseSendResult(null)).toEqual({ hash: "" });
+  });
+
+  test("malformed payloads never throw", () => {
+    expect(normalizeConnectResult("not-json").accounts).toEqual([]);
+    expect(normalizeConnectResult({ accounts: [1, null, V2] }).accounts).toEqual([V2]);
   });
 });

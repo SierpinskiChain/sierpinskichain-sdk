@@ -40,10 +40,46 @@ export declare function listenForWalletResponses(): void;
 export declare function connectToTriWallet(triWalletUrl: string, method: DappMethod, params?: unknown[], origin?: string): Promise<unknown>;
 export interface TriWalletConnectResult {
     accounts: string[];
+    /** Per-account detail: current address, its legacy v1 twin and the pubkey. */
+    accountsDetailed?: TriWalletAccount[];
+    /** v1 twins of the connected accounts (same key, older width). */
+    legacyAccounts?: string[];
+    /** v1 → v2 mapping for accounts the user already upgraded in TriWallet. */
+    migratedFrom?: Record<string, string>;
+    /** Present when the connect request included a challenge. */
     signature?: string;
     pubkey?: string;
 }
+export interface TriWalletAccount {
+    /** Current address (v2 after an upgrade). */
+    address: string;
+    /** The legacy v1 address for the same key, when known. */
+    legacyAddress?: string;
+    /** Hex public key, when the wallet shared it. */
+    pubkey?: string;
+    /** Optional human name (never substitute this for `address`). */
+    spName?: string;
+}
 export declare function connectTriWallet(walletUrl?: string, challenge?: string): Promise<TriWalletConnectResult>;
+/**
+ * Normalize every shape `spc_requestAccounts` has returned over time:
+ * a bare string array, `{ accounts }`, or the current object with aliases.
+ * Older wallets may answer with an spName instead of an address; it is kept in
+ * `accountsDetailed[].spName` and never trusted as an address.
+ */
+export declare function normalizeConnectResult(raw: unknown): TriWalletConnectResult;
+/**
+ * v1 → v2 map extracted from a connect result. Use it to keep an existing
+ * dApp session valid after the user upgrades in TriWallet.
+ */
+export declare function addressAliasMap(result: TriWalletConnectResult): Record<string, string>;
+/**
+ * Resolve an address stored by the dApp to the wallet's current address.
+ * Returns `null` when the account is not part of this connection.
+ * A bare legacy address is matched through the alias map; a v2 address matches
+ * directly. Never compare addresses by length truncation.
+ */
+export declare function resolveConnectedAddress(result: TriWalletConnectResult, storedAddress: string): string | null;
 export interface TriWalletSignResult {
     signature: string;
     pubkey: string;
@@ -56,7 +92,20 @@ export interface TriWalletSignResult {
  */
 export declare function parseSignResult(raw: unknown): TriWalletSignResult;
 export declare function signMessageWithTriWallet(message: string, walletUrl?: string): Promise<TriWalletSignResult>;
+export interface TriWalletSendResult {
+    hash: string;
+    /** Address the wallet actually signed from (v2 after an upgrade). */
+    from?: string;
+}
+/**
+ * Normalize an `spc_sendTransaction` result. The wallet returns `{ hash, from }`;
+ * older versions returned the hash directly.
+ */
+export declare function parseSendResult(raw: unknown): TriWalletSendResult;
+/** Submit a transfer; returns the transaction hash (older signature). */
 export declare function sendTransactionViaTriWallet(params: TxParams, walletUrl?: string): Promise<string>;
+/** Submit a transfer and also learn which address the wallet signed from. */
+export declare function sendTransactionViaTriWalletDetailed(params: TxParams, walletUrl?: string): Promise<TriWalletSendResult>;
 /** True when running as an installed PWA (display-mode standalone). */
 export declare function isStandalonePwa(): boolean;
 /**

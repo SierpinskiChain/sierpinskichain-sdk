@@ -78,7 +78,14 @@ export function verify(signature: Uint8Array, message: Uint8Array, publicKey: Ui
  * e.g. "AGjXpZq4RmTf.sp"
  */
 export function toAddress(key: HdKey): string {
-  const pubkey = toPublicKeyBytes(key);
+  return pubkeyToAddressV1(toPublicKeyBytes(key));
+}
+
+/**
+ * Legacy v1 address for raw 32-byte public key material:
+ * `Base58(Blake3(pubkey)[0..10])` truncated to 12 chars, plus `.sp`.
+ */
+export function pubkeyToAddressV1(pubkey: Uint8Array): string {
   const hash = blake3(pubkey);
   const b58 = base58Encode(hash.slice(0, 10));
   return `${b58.slice(0, 12)}.sp`;
@@ -113,6 +120,27 @@ export function pubkeyToAddressV2(pubkey: Uint8Array): string {
 
 /** Address format used for newly created accounts. */
 export type AddressVersion = 1 | 2;
+
+export interface AddressAliases {
+  /** Legacy 15-character address. */
+  v1: string;
+  /** Current 25-character address. */
+  v2: string;
+}
+
+/**
+ * Both addresses for one public key. The same key controls both, so a dApp can
+ * keep a v1-era session valid after the user upgrades to v2.
+ */
+export function addressAliases(pubkey: Uint8Array): AddressAliases {
+  return { v1: pubkeyToAddressV1(pubkey), v2: pubkeyToAddressV2(pubkey) };
+}
+
+/** 1 for a 15-char legacy address, 2 for a 25-char address, null if malformed. */
+export function addressVersionOf(addr: string): AddressVersion | null {
+  if (!isValidAddress(addr)) return null;
+  return addr.length === 15 ? 1 : 2;
+}
 
 /** Derive the address for `key` at the requested width. */
 export function toAddressVersioned(key: HdKey, version: AddressVersion): string {

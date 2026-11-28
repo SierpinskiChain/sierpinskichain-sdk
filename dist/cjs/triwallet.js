@@ -4,9 +4,14 @@ exports.TriWalletProvider = exports.TRIWALLET_URL = void 0;
 exports.listenForWalletResponses = listenForWalletResponses;
 exports.connectToTriWallet = connectToTriWallet;
 exports.connectTriWallet = connectTriWallet;
+exports.normalizeConnectResult = normalizeConnectResult;
+exports.addressAliasMap = addressAliasMap;
+exports.resolveConnectedAddress = resolveConnectedAddress;
 exports.parseSignResult = parseSignResult;
 exports.signMessageWithTriWallet = signMessageWithTriWallet;
+exports.parseSendResult = parseSendResult;
 exports.sendTransactionViaTriWallet = sendTransactionViaTriWallet;
+exports.sendTransactionViaTriWalletDetailed = sendTransactionViaTriWalletDetailed;
 exports.isStandalonePwa = isStandalonePwa;
 exports.shouldUseRedirectFlow = shouldUseRedirectFlow;
 exports.redirectRequest = redirectRequest;
@@ -106,7 +111,90 @@ function connectToTriWallet(triWalletUrl, method, params = [], origin) {
     });
 }
 function connectTriWallet(walletUrl = exports.TRIWALLET_URL, challenge) {
-    return connectToTriWallet(walletUrl, "spc_requestAccounts", challenge ? ["", challenge] : []);
+    return connectToTriWallet(walletUrl, "spc_requestAccounts", challenge ? ["", challenge] : [])
+        .then(normalizeConnectResult);
+}
+function isString(v) {
+    return typeof v === "string" && v.length > 0;
+}
+function asObject(v) {
+    return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+}
+/**
+ * Normalize every shape `spc_requestAccounts` has returned over time:
+ * a bare string array, `{ accounts }`, or the current object with aliases.
+ * Older wallets may answer with an spName instead of an address; it is kept in
+ * `accountsDetailed[].spName` and never trusted as an address.
+ */
+function normalizeConnectResult(raw) {
+    if (Array.isArray(raw)) {
+        return { accounts: raw.filter(isString) };
+    }
+    let parsed = raw;
+    if (typeof raw === "string") {
+        try {
+            parsed = JSON.parse(raw);
+        }
+        catch {
+            return { accounts: [] };
+        }
+    }
+    const obj = asObject(parsed);
+    if (!obj)
+        return { accounts: [] };
+    const accounts = Array.isArray(obj.accounts) ? obj.accounts.filter(isString) : [];
+    const legacyAccounts = Array.isArray(obj.legacyAccounts)
+        ? obj.legacyAccounts.filter(isString)
+        : undefined;
+    const migratedFrom = asObject(obj.migratedFrom)
+        ? Object.fromEntries(Object.entries(obj.migratedFrom).filter((entry) => isString(entry[1])))
+        : undefined;
+    let accountsDetailed;
+    if (Array.isArray(obj.accountsDetailed)) {
+        accountsDetailed = obj.accountsDetailed
+            .map(asObject)
+            .filter((a) => a !== null && isString(a.address))
+            .map((a) => ({
+            address: a.address,
+            legacyAddress: isString(a.legacyAddress) ? a.legacyAddress : undefined,
+            pubkey: isString(a.pubkey) ? a.pubkey : undefined,
+            spName: isString(a.spName) ? a.spName : undefined,
+        }));
+    }
+    return {
+        accounts,
+        accountsDetailed,
+        legacyAccounts,
+        migratedFrom,
+        signature: isString(obj.signature) ? obj.signature : undefined,
+        pubkey: isString(obj.pubkey) ? obj.pubkey : undefined,
+    };
+}
+/**
+ * v1 → v2 map extracted from a connect result. Use it to keep an existing
+ * dApp session valid after the user upgrades in TriWallet.
+ */
+function addressAliasMap(result) {
+    const map = { ...(result.migratedFrom ?? {}) };
+    for (const account of result.accountsDetailed ?? []) {
+        if (account.legacyAddress)
+            map[account.legacyAddress] = account.address;
+    }
+    return map;
+}
+/**
+ * Resolve an address stored by the dApp to the wallet's current address.
+ * Returns `null` when the account is not part of this connection.
+ * A bare legacy address is matched through the alias map; a v2 address matches
+ * directly. Never compare addresses by length truncation.
+ */
+function resolveConnectedAddress(result, storedAddress) {
+    if (!storedAddress)
+        return null;
+    const map = addressAliasMap(result);
+    const candidates = [storedAddress, map[storedAddress]].filter(isString);
+    const match = result.accounts.find((a) => candidates.includes(a));
+    return match ?? null;
 }
 /**
  * Normalize a TriWallet sign response. TriWallet returns `spc_signMessage` as
@@ -136,8 +224,26 @@ function parseSignResult(raw) {
 function signMessageWithTriWallet(message, walletUrl = exports.TRIWALLET_URL) {
     return connectToTriWallet(walletUrl, "spc_signMessage", [message]).then(parseSignResult);
 }
+/**
+ * Normalize an `spc_sendTransaction` result. The wallet returns `{ hash, from }`;
+ * older versions returned the hash directly.
+ */
+function parseSendResult(raw) {
+    if (typeof raw === "string")
+        return { hash: raw };
+    const obj = asObject(raw);
+    return {
+        hash: isString(obj?.hash) ? obj.hash : "",
+        from: isString(obj?.from) ? obj.from : undefined,
+    };
+}
+/** Submit a transfer; returns the transaction hash (older signature). */
 function sendTransactionViaTriWallet(params, walletUrl = exports.TRIWALLET_URL) {
-    return connectToTriWallet(walletUrl, "spc_sendTransaction", [params]);
+    return sendTransactionViaTriWalletDetailed(params, walletUrl).then((r) => r.hash);
+}
+/** Submit a transfer and also learn which address the wallet signed from. */
+function sendTransactionViaTriWalletDetailed(params, walletUrl = exports.TRIWALLET_URL) {
+    return connectToTriWallet(walletUrl, "spc_sendTransaction", [params]).then(parseSendResult);
 }
 // ── Redirect-based flow (for PWAs / docked apps) ────────────────────────────
 //

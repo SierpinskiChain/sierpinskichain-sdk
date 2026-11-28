@@ -8,8 +8,11 @@ exports.toPublicKeyBytes = toPublicKeyBytes;
 exports.sign = sign;
 exports.verify = verify;
 exports.toAddress = toAddress;
+exports.pubkeyToAddressV1 = pubkeyToAddressV1;
 exports.toAddressV2 = toAddressV2;
 exports.pubkeyToAddressV2 = pubkeyToAddressV2;
+exports.addressAliases = addressAliases;
+exports.addressVersionOf = addressVersionOf;
 exports.toAddressVersioned = toAddressVersioned;
 exports.isValidAddress = isValidAddress;
 exports.seedFromEntropy = seedFromEntropy;
@@ -77,7 +80,13 @@ function verify(signature, message, publicKey) {
  * e.g. "AGjXpZq4RmTf.sp"
  */
 function toAddress(key) {
-    const pubkey = toPublicKeyBytes(key);
+    return pubkeyToAddressV1(toPublicKeyBytes(key));
+}
+/**
+ * Legacy v1 address for raw 32-byte public key material:
+ * `Base58(Blake3(pubkey)[0..10])` truncated to 12 chars, plus `.sp`.
+ */
+function pubkeyToAddressV1(pubkey) {
     const hash = (0, blake3_1.blake3)(pubkey);
     const b58 = (0, base58_js_1.base58Encode)(hash.slice(0, 10));
     return `${b58.slice(0, 12)}.sp`;
@@ -106,6 +115,19 @@ function pubkeyToAddressV2(pubkey) {
         throw new Error("v2 address encoding too long");
     const padded = b58.padStart(exports.V2_ADDRESS_LEN, "1");
     return `${padded}.sp`;
+}
+/**
+ * Both addresses for one public key. The same key controls both, so a dApp can
+ * keep a v1-era session valid after the user upgrades to v2.
+ */
+function addressAliases(pubkey) {
+    return { v1: pubkeyToAddressV1(pubkey), v2: pubkeyToAddressV2(pubkey) };
+}
+/** 1 for a 15-char legacy address, 2 for a 25-char address, null if malformed. */
+function addressVersionOf(addr) {
+    if (!isValidAddress(addr))
+        return null;
+    return addr.length === 15 ? 1 : 2;
 }
 /** Derive the address for `key` at the requested width. */
 function toAddressVersioned(key, version) {

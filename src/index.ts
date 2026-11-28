@@ -5,6 +5,18 @@ export {
   RpcNetworkError,
 } from "./client.js";
 export { HdWallet } from "./wallet.js";
+export {
+  toAddress,
+  toAddressV2,
+  toAddressVersioned,
+  pubkeyToAddressV1,
+  pubkeyToAddressV2,
+  addressAliases,
+  addressVersionOf,
+  isValidAddress,
+  V2_ADDRESS_LEN,
+} from "./wallet-slip0010.js";
+export type { AddressAliases, AddressVersion } from "./wallet-slip0010.js";
 export type { SeedFormat } from "./wallet-core.js";
 export {
   entropyToMnemonicBip39,

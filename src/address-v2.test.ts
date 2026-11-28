@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { toAddress, toAddressV2, pubkeyToAddressV2, toAddressVersioned, isValidAddress, V2_ADDRESS_LEN } from "./wallet-slip0010.js";
+import { toAddress, toAddressV2, pubkeyToAddressV1, pubkeyToAddressV2, addressAliases, addressVersionOf, toAddressVersioned, isValidAddress, V2_ADDRESS_LEN } from "./wallet-slip0010.js";
 import { verifyTransaction } from "./wallet-transaction.js";
 
 // Deterministic key from a fixed seed, shared with the Zig node KAT.
@@ -33,6 +33,25 @@ describe("address v2 (128-bit, dual-accept)", () => {
   test("versioned selector", () => {
     expect(toAddressVersioned(key, 1)).toBe(toAddress(key));
     expect(toAddressVersioned(key, 2)).toBe(toAddressV2(key));
+  });
+
+  test("aliases derive both widths from the same pubkey", () => {
+    const pubkey = toPublicKeyBytes(key);
+    const aliases = addressAliases(pubkey);
+    expect(aliases.v1).toBe(toAddress(key));
+    expect(aliases.v2).toBe(toAddressV2(key));
+    expect(pubkeyToAddressV1(pubkey)).toBe(aliases.v1);
+    expect(pubkeyToAddressV2(pubkey)).toBe(aliases.v2);
+    // Different encodings, same key: both valid, one per width.
+    expect(aliases.v1).not.toBe(aliases.v2);
+    expect(isValidAddress(aliases.v1)).toBe(true);
+    expect(isValidAddress(aliases.v2)).toBe(true);
+  });
+
+  test("addressVersionOf distinguishes widths and rejects junk", () => {
+    expect(addressVersionOf(toAddress(key))).toBe(1);
+    expect(addressVersionOf(toAddressV2(key))).toBe(2);
+    expect(addressVersionOf("not-an-address")).toBeNull();
   });
 
   test("cross-language KAT matches the Zig implementation", () => {

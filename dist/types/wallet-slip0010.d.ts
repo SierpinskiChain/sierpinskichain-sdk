@@ -26,6 +26,11 @@ export declare function verify(signature: Uint8Array, message: Uint8Array, publi
  * e.g. "AGjXpZq4RmTf.sp"
  */
 export declare function toAddress(key: HdKey): string;
+/**
+ * Legacy v1 address for raw 32-byte public key material:
+ * `Base58(Blake3(pubkey)[0..10])` truncated to 12 chars, plus `.sp`.
+ */
+export declare function pubkeyToAddressV1(pubkey: Uint8Array): string;
 /** v2 address body length (22 Base58 chars, 128-bit space). */
 export declare const V2_ADDRESS_LEN = 22;
 /**
@@ -40,6 +45,19 @@ export declare function toAddressV2(key: HdKey): string;
 export declare function pubkeyToAddressV2(pubkey: Uint8Array): string;
 /** Address format used for newly created accounts. */
 export type AddressVersion = 1 | 2;
+export interface AddressAliases {
+    /** Legacy 15-character address. */
+    v1: string;
+    /** Current 25-character address. */
+    v2: string;
+}
+/**
+ * Both addresses for one public key. The same key controls both, so a dApp can
+ * keep a v1-era session valid after the user upgrades to v2.
+ */
+export declare function addressAliases(pubkey: Uint8Array): AddressAliases;
+/** 1 for a 15-char legacy address, 2 for a 25-char address, null if malformed. */
+export declare function addressVersionOf(addr: string): AddressVersion | null;
 /** Derive the address for `key` at the requested width. */
 export declare function toAddressVersioned(key: HdKey, version: AddressVersion): string;
 /** True for a well-formed v1 (15) or v2 (25) `.sp` address. */

@@ -1,5 +1,7 @@
 export { SierpinskiClient, RpcResponseError, RpcHttpError, RpcNetworkError, } from "./client.js";
 export { HdWallet } from "./wallet.js";
+export { toAddress, toAddressV2, toAddressVersioned, pubkeyToAddressV1, pubkeyToAddressV2, addressAliases, addressVersionOf, isValidAddress, V2_ADDRESS_LEN, } from "./wallet-slip0010.js";
+export type { AddressAliases, AddressVersion } from "./wallet-slip0010.js";
 export type { SeedFormat } from "./wallet-core.js";
 export { entropyToMnemonicBip39, mnemonicToEntropyBip39, isValidBip39Mnemonic, mnemonicToSeedBip39, BIP39_WORDLIST, BIP39_WORD_COUNT, bip39WordIndex, BIP39_MAX_MNEMONIC_WORDS, BIP39_SEED_LEN, BIP39_PBKDF2_ROUNDS, } from "./bip39.js";
 export { ContractClient } from "./contract.js";

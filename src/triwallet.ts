@@ -167,12 +167,124 @@ export function connectToTriWallet(
 
 export interface TriWalletConnectResult {
   accounts: string[];
+  /** Per-account detail: current address, its legacy v1 twin and the pubkey. */
+  accountsDetailed?: TriWalletAccount[];
+  /** v1 twins of the connected accounts (same key, older width). */
+  legacyAccounts?: string[];
+  /** v1 → v2 mapping for accounts the user already upgraded in TriWallet. */
+  migratedFrom?: Record<string, string>;
+  /** Present when the connect request included a challenge. */
   signature?: string;
   pubkey?: string;
 }
 
+export interface TriWalletAccount {
+  /** Current address (v2 after an upgrade). */
+  address: string;
+  /** The legacy v1 address for the same key, when known. */
+  legacyAddress?: string;
+  /** Hex public key, when the wallet shared it. */
+  pubkey?: string;
+  /** Optional human name (never substitute this for `address`). */
+  spName?: string;
+}
+
 export function connectTriWallet(walletUrl = TRIWALLET_URL, challenge?: string): Promise<TriWalletConnectResult> {
-  return connectToTriWallet(walletUrl, "spc_requestAccounts", challenge ? ["", challenge] : []) as Promise<TriWalletConnectResult>;
+  return connectToTriWallet(walletUrl, "spc_requestAccounts", challenge ? ["", challenge] : [])
+    .then(normalizeConnectResult);
+}
+
+function isString(v: unknown): v is string {
+  return typeof v === "string" && v.length > 0;
+}
+
+function asObject(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+/**
+ * Normalize every shape `spc_requestAccounts` has returned over time:
+ * a bare string array, `{ accounts }`, or the current object with aliases.
+ * Older wallets may answer with an spName instead of an address; it is kept in
+ * `accountsDetailed[].spName` and never trusted as an address.
+ */
+export function normalizeConnectResult(raw: unknown): TriWalletConnectResult {
+  if (Array.isArray(raw)) {
+    return { accounts: raw.filter(isString) };
+  }
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { accounts: [] };
+    }
+  }
+  const obj = asObject(parsed);
+  if (!obj) return { accounts: [] };
+
+  const accounts = Array.isArray(obj.accounts) ? obj.accounts.filter(isString) : [];
+  const legacyAccounts = Array.isArray(obj.legacyAccounts)
+    ? obj.legacyAccounts.filter(isString)
+    : undefined;
+  const migratedFrom = asObject(obj.migratedFrom)
+    ? Object.fromEntries(
+        Object.entries(obj.migratedFrom as Record<string, unknown>).filter(
+          (entry): entry is [string, string] => isString(entry[1]),
+        ),
+      )
+    : undefined;
+
+  let accountsDetailed: TriWalletAccount[] | undefined;
+  if (Array.isArray(obj.accountsDetailed)) {
+    accountsDetailed = obj.accountsDetailed
+      .map(asObject)
+      .filter((a): a is Record<string, unknown> => a !== null && isString(a.address))
+      .map((a) => ({
+        address: a.address as string,
+        legacyAddress: isString(a.legacyAddress) ? a.legacyAddress : undefined,
+        pubkey: isString(a.pubkey) ? a.pubkey : undefined,
+        spName: isString(a.spName) ? a.spName : undefined,
+      }));
+  }
+
+  return {
+    accounts,
+    accountsDetailed,
+    legacyAccounts,
+    migratedFrom,
+    signature: isString(obj.signature) ? obj.signature : undefined,
+    pubkey: isString(obj.pubkey) ? obj.pubkey : undefined,
+  };
+}
+
+/**
+ * v1 → v2 map extracted from a connect result. Use it to keep an existing
+ * dApp session valid after the user upgrades in TriWallet.
+ */
+export function addressAliasMap(result: TriWalletConnectResult): Record<string, string> {
+  const map: Record<string, string> = { ...(result.migratedFrom ?? {}) };
+  for (const account of result.accountsDetailed ?? []) {
+    if (account.legacyAddress) map[account.legacyAddress] = account.address;
+  }
+  return map;
+}
+
+/**
+ * Resolve an address stored by the dApp to the wallet's current address.
+ * Returns `null` when the account is not part of this connection.
+ * A bare legacy address is matched through the alias map; a v2 address matches
+ * directly. Never compare addresses by length truncation.
+ */
+export function resolveConnectedAddress(
+  result: TriWalletConnectResult,
+  storedAddress: string,
+): string | null {
+  if (!storedAddress) return null;
+  const map = addressAliasMap(result);
+  const candidates = [storedAddress, map[storedAddress]].filter(isString);
+  const match = result.accounts.find((a) => candidates.includes(a));
+  return match ?? null;
 }
 
 export interface TriWalletSignResult {
@@ -212,11 +324,39 @@ export function signMessageWithTriWallet(
   return connectToTriWallet(walletUrl, "spc_signMessage", [message]).then(parseSignResult);
 }
 
+export interface TriWalletSendResult {
+  hash: string;
+  /** Address the wallet actually signed from (v2 after an upgrade). */
+  from?: string;
+}
+
+/**
+ * Normalize an `spc_sendTransaction` result. The wallet returns `{ hash, from }`;
+ * older versions returned the hash directly.
+ */
+export function parseSendResult(raw: unknown): TriWalletSendResult {
+  if (typeof raw === "string") return { hash: raw };
+  const obj = asObject(raw);
+  return {
+    hash: isString(obj?.hash) ? obj.hash : "",
+    from: isString(obj?.from) ? obj.from : undefined,
+  };
+}
+
+/** Submit a transfer; returns the transaction hash (older signature). */
 export function sendTransactionViaTriWallet(
   params: TxParams,
   walletUrl = TRIWALLET_URL,
 ): Promise<string> {
-  return connectToTriWallet(walletUrl, "spc_sendTransaction", [params]) as Promise<string>;
+  return sendTransactionViaTriWalletDetailed(params, walletUrl).then((r) => r.hash);
+}
+
+/** Submit a transfer and also learn which address the wallet signed from. */
+export function sendTransactionViaTriWalletDetailed(
+  params: TxParams,
+  walletUrl = TRIWALLET_URL,
+): Promise<TriWalletSendResult> {
+  return connectToTriWallet(walletUrl, "spc_sendTransaction", [params]).then(parseSendResult);
 }
 
 // ── Redirect-based flow (for PWAs / docked apps) ────────────────────────────
