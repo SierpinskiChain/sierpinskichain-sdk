@@ -328,5 +328,22 @@ export type {
   PqMigrationStep,
   PqStepKind,
 } from "./pq-migration.js";
-export { pqAccountAddress } from "./wallet-pq.js";
-export type { PqAccount } from "./wallet-pq.js";
+export { pqAccountAddress, signContractCallPq } from "./wallet-pq.js";
+export type { PqAccount, PqSignedContractCall } from "./wallet-pq.js";
+
+export {
+  KEM_WRAP_VERSION,
+  KEM_ID_MLKEM768,
+  EK_LEN as KEM_EK_LEN,
+  CT_LEN as KEM_CT_LEN,
+  OVERHEAD as KEM_OVERHEAD,
+  generateKemKeyPair,
+  wrapSecret,
+  unwrapSecret,
+  rewrapSecret,
+  envelopePlaintextLen as kemEnvelopePlaintextLen,
+  envelopeLen as kemEnvelopeLen,
+  bytesToBase64,
+  base64ToBytes,
+} from "./kem-wrap.js";
+export type { KemKeyPair } from "./kem-wrap.js";

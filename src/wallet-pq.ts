@@ -19,6 +19,7 @@ import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { base58Encode } from "./base58.js";
 import type { HdKey } from "./wallet-slip0010.js";
 import { sign, toPublicKeyBytes, verify as ed25519VerifyImpl } from "./wallet-slip0010.js";
+import { contractCallSigningMessage } from "./wallet-transaction.js";
 import {
   SIG_VERSION_V3,
   SIG_VERSION_V4,
@@ -164,6 +165,65 @@ function toHex(bytes: Uint8Array): string {
   let s = "";
   for (const b of bytes) s += b.toString(16).padStart(2, "0");
   return s;
+}
+
+export interface PqSignedContractCall {
+  caller_pubkey: string;
+  caller_signature: string;
+  caller_ts_ms: number;
+  caller_nonce: number;
+  /** Address-registry algorithm id carried in the envelope. */
+  caller_alg: PqAlg;
+  /** Envelope version: 3 hybrid, 4 PQ-only. */
+  caller_sig_version: number;
+}
+
+/**
+ * Sign a contract call with a PQ envelope. The node verifies the same UTF-8
+ * message as the Ed25519 path: `{contract_sp}|{method}|{args}|{ts}|{nonce}`.
+ *
+ * A v1/v2 caller can only use `hybrid` (it binds the Ed25519 half); `pq-only`
+ * requires the caller address to be v3.
+ */
+export function signContractCallPq(
+  key: HdKey,
+  contractSp: string,
+  method: string,
+  args: string,
+  nonce: number,
+  opts: PqSignOptions & { timestampMs?: number } = {},
+): PqSignedContractCall {
+  const ts = opts.timestampMs ?? Date.now();
+  const mode = opts.mode ?? "hybrid";
+  const px = opts.alg ?? "mldsa65";
+  const msg = new TextEncoder().encode(contractCallSigningMessage(contractSp, method, args, ts, nonce));
+  const pq = derivePqKey(key, px);
+  const edPk = toPublicKeyBytes(key);
+
+  if (mode === "pq-only") {
+    const alg = px === "mldsa87" ? PQ_ALG.mldsa87 : PQ_ALG.mldsa65;
+    const signature = pqSign(px, msg, pq.secretKey);
+    return {
+      caller_pubkey: toHex(pq.publicKey),
+      caller_signature: toHex(signature),
+      caller_ts_ms: ts,
+      caller_nonce: nonce,
+      caller_alg: alg,
+      caller_sig_version: SIG_VERSION_V4,
+    };
+  }
+
+  const alg = px === "mldsa87" ? PQ_ALG.hybridEd25519Mldsa87 : PQ_ALG.hybridEd25519Mldsa65;
+  const edSig = sign(key, msg);
+  const pqSig = pqSign(px, msg, pq.secretKey);
+  return {
+    caller_pubkey: toHex(concat([edPk, pq.publicKey])),
+    caller_signature: toHex(concat([edSig, pqSig])),
+    caller_ts_ms: ts,
+    caller_nonce: nonce,
+    caller_alg: alg,
+    caller_sig_version: SIG_VERSION_V3,
+  };
 }
 
 /**
