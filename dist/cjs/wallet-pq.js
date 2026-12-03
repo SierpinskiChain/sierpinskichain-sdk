@@ -3,9 +3,11 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.V3_FULL_LEN = exports.V3_ADDRESS_LEN = exports.PQ_ALG = void 0;
 exports.addressV3 = addressV3;
 exports.isV3Address = isV3Address;
+exports.pqAccountAddress = pqAccountAddress;
 exports.derivePqKey = derivePqKey;
 exports.pqSign = pqSign;
 exports.pqVerify = pqVerify;
+exports.signContractCallPq = signContractCallPq;
 exports.signTransferPq = signTransferPq;
 exports.verifyTransferPq = verifyTransferPq;
 /**
@@ -28,6 +30,7 @@ const sha256_1 = require("@noble/hashes/sha256");
 const ml_dsa_js_1 = require("@noble/post-quantum/ml-dsa.js");
 const base58_js_1 = require("./base58.js");
 const wallet_slip0010_js_1 = require("./wallet-slip0010.js");
+const wallet_transaction_js_1 = require("./wallet-transaction.js");
 const domain_js_1 = require("./domain.js");
 /** Address-registry algorithm IDs (consensus-critical). */
 exports.PQ_ALG = {
@@ -74,6 +77,22 @@ function isV3Address(addr) {
     return addr.length === exports.V3_FULL_LEN && addr.endsWith(".sp");
 }
 /**
+ * Derive the v3 address for an Ed25519 HD key. `hybrid` (default) commits to
+ * Ed25519‖ML-DSA; `pq-only` commits to the ML-DSA key alone (post-sunset).
+ */
+function pqAccountAddress(key, opts = {}) {
+    const mode = opts.mode ?? "hybrid";
+    const px = opts.alg ?? "mldsa65";
+    const pq = derivePqKey(key, px);
+    if (mode === "pq-only") {
+        const alg = px === "mldsa87" ? exports.PQ_ALG.mldsa87 : exports.PQ_ALG.mldsa65;
+        return { address: addressV3(alg, pq.publicKey), alg };
+    }
+    const alg = px === "mldsa87" ? exports.PQ_ALG.hybridEd25519Mldsa87 : exports.PQ_ALG.hybridEd25519Mldsa65;
+    const pk = concat([(0, wallet_slip0010_js_1.toPublicKeyBytes)(key), pq.publicKey]);
+    return { address: addressV3(alg, pk), alg };
+}
+/**
  * Deterministically derive an ML-DSA key from an Ed25519 HD key.
  * `info` is the algorithm name so the two parameter sets never share a seed.
  */
@@ -101,6 +120,44 @@ function toHex(bytes) {
     for (const b of bytes)
         s += b.toString(16).padStart(2, "0");
     return s;
+}
+/**
+ * Sign a contract call with a PQ envelope. The node verifies the same UTF-8
+ * message as the Ed25519 path: `{contract_sp}|{method}|{args}|{ts}|{nonce}`.
+ *
+ * A v1/v2 caller can only use `hybrid` (it binds the Ed25519 half); `pq-only`
+ * requires the caller address to be v3.
+ */
+function signContractCallPq(key, contractSp, method, args, nonce, opts = {}) {
+    const ts = opts.timestampMs ?? Date.now();
+    const mode = opts.mode ?? "hybrid";
+    const px = opts.alg ?? "mldsa65";
+    const msg = new TextEncoder().encode((0, wallet_transaction_js_1.contractCallSigningMessage)(contractSp, method, args, ts, nonce));
+    const pq = derivePqKey(key, px);
+    const edPk = (0, wallet_slip0010_js_1.toPublicKeyBytes)(key);
+    if (mode === "pq-only") {
+        const alg = px === "mldsa87" ? exports.PQ_ALG.mldsa87 : exports.PQ_ALG.mldsa65;
+        const signature = pqSign(px, msg, pq.secretKey);
+        return {
+            caller_pubkey: toHex(pq.publicKey),
+            caller_signature: toHex(signature),
+            caller_ts_ms: ts,
+            caller_nonce: nonce,
+            caller_alg: alg,
+            caller_sig_version: domain_js_1.SIG_VERSION_V4,
+        };
+    }
+    const alg = px === "mldsa87" ? exports.PQ_ALG.hybridEd25519Mldsa87 : exports.PQ_ALG.hybridEd25519Mldsa65;
+    const edSig = (0, wallet_slip0010_js_1.sign)(key, msg);
+    const pqSig = pqSign(px, msg, pq.secretKey);
+    return {
+        caller_pubkey: toHex(concat([edPk, pq.publicKey])),
+        caller_signature: toHex(concat([edSig, pqSig])),
+        caller_ts_ms: ts,
+        caller_nonce: nonce,
+        caller_alg: alg,
+        caller_sig_version: domain_js_1.SIG_VERSION_V3,
+    };
 }
 /**
  * Sign a native transfer with a post-quantum envelope and return it in the

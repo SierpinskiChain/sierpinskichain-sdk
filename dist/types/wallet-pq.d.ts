@@ -19,6 +19,20 @@ export declare const V3_FULL_LEN: number;
 export declare function addressV3(alg: number, pk: Uint8Array): string;
 /** True when `addr` is a 47-char v3 `.sp` address. */
 export declare function isV3Address(addr: string): boolean;
+export interface PqAccount {
+    /** v3 `.sp` address for this key under `alg`. */
+    address: string;
+    /** Address-registry algorithm id the address commits to. */
+    alg: PqAlg;
+}
+/**
+ * Derive the v3 address for an Ed25519 HD key. `hybrid` (default) commits to
+ * Ed25519‖ML-DSA; `pq-only` commits to the ML-DSA key alone (post-sunset).
+ */
+export declare function pqAccountAddress(key: HdKey, opts?: {
+    mode?: "hybrid" | "pq-only";
+    alg?: "mldsa65" | "mldsa87";
+}): PqAccount;
 export interface PqKey {
     alg: "mldsa65" | "mldsa87";
     seed: Uint8Array;
@@ -53,6 +67,26 @@ export interface PqSignOptions {
     /** Defaults to ML-DSA-65, the user-transaction parameter set. */
     alg?: "mldsa65" | "mldsa87";
 }
+export interface PqSignedContractCall {
+    caller_pubkey: string;
+    caller_signature: string;
+    caller_ts_ms: number;
+    caller_nonce: number;
+    /** Address-registry algorithm id carried in the envelope. */
+    caller_alg: PqAlg;
+    /** Envelope version: 3 hybrid, 4 PQ-only. */
+    caller_sig_version: number;
+}
+/**
+ * Sign a contract call with a PQ envelope. The node verifies the same UTF-8
+ * message as the Ed25519 path: `{contract_sp}|{method}|{args}|{ts}|{nonce}`.
+ *
+ * A v1/v2 caller can only use `hybrid` (it binds the Ed25519 half); `pq-only`
+ * requires the caller address to be v3.
+ */
+export declare function signContractCallPq(key: HdKey, contractSp: string, method: string, args: string, nonce: number, opts?: PqSignOptions & {
+    timestampMs?: number;
+}): PqSignedContractCall;
 /**
  * Sign a native transfer with a post-quantum envelope and return it in the
  * shape `sendTransaction` expects (fields are hex-encoded strings).

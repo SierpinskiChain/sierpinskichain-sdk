@@ -2,7 +2,7 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
-## Unreleased
+## 1.6.0 - 2026-12-04
 
 ### Changed
 - **New wallets default to v3-PQC.** `HdWallet.generate()`, `fromEntropy()`,
@@ -13,6 +13,17 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
   `SignedTx.sig_version` is widened to `1 | 2 | 3 | 4` and gains `alg`.
 
 ### Added
+- **Post-quantum migration + at-rest helpers** — additive:
+  - `pqAccountAddress(key, { mode, alg })` — derive the v3 address for a hybrid
+    or PQ-only key.
+  - `signContractCallPq()` — PQ envelope for contract-caller auth (hybrid by
+    default; PQ-only for v3 callers).
+  - `planPqMigration()` / `newPqJournal()` / `resumePqJournal()` /
+    `markPqStep()` / `pqJournalProgress()` — resumable v1/v2 → v3 migration
+    planner and journal.
+  - `wrapSecret()` / `unwrapSecret()` / `rewrapSecret()` / `generateKemKeyPair()`
+    — ML-KEM-768 at-rest envelope, byte-compatible with the Zig `kem_wrap` and
+    `sierpinski rewrap-envelope`.
 - **Post-quantum signing (P23-T5)** — additive; existing Ed25519 wallets are
   unchanged:
   - `derivePqKey()` — HKDF-SHA256 derivation of an ML-DSA key from the Ed25519

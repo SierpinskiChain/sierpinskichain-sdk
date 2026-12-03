@@ -36,4 +36,10 @@ export { MpcSigner, createMpcSigner, UnavailableDeviceBackend, sealClientShare, 
 export type { MpcSignerConfig, Signer, FrostDeviceBackend } from "./wallet-frost.js";
 export { amountAfterFee, contractCallMessage, journalProgress, markStep, nativeMigrationPreimage, newJournal, planMigration, resumeJournal, stepKey, tokenTransferArgs, transferFee, DEFAULT_FEE_BP, V1_ADDRESS_LEN, V2_FULL_LEN, } from "./legacy-migration.js";
 export type { JournalStep, MigrationInput, MigrationJournal, MigrationPlan, MigrationStep, StepKind, StepStatus, TokenHolding, } from "./legacy-migration.js";
+export { V3_FULL_LEN as PQ_MIGRATION_V3_FULL_LEN, planPqMigration, newPqJournal, resumePqJournal, markPqStep, pqJournalProgress, pqStepKey, } from "./pq-migration.js";
+export type { PqJournalStep, PqMigrationInput, PqMigrationJournal, PqMigrationPlan, PqMigrationStep, PqStepKind, } from "./pq-migration.js";
+export { pqAccountAddress, signContractCallPq } from "./wallet-pq.js";
+export type { PqAccount, PqSignedContractCall } from "./wallet-pq.js";
+export { KEM_WRAP_VERSION, KEM_ID_MLKEM768, EK_LEN as KEM_EK_LEN, CT_LEN as KEM_CT_LEN, OVERHEAD as KEM_OVERHEAD, generateKemKeyPair, wrapSecret, unwrapSecret, rewrapSecret, envelopePlaintextLen as kemEnvelopePlaintextLen, envelopeLen as kemEnvelopeLen, bytesToBase64, base64ToBytes, } from "./kem-wrap.js";
+export type { KemKeyPair } from "./kem-wrap.js";
 //# sourceMappingURL=index.d.ts.map
