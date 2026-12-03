@@ -44,7 +44,7 @@ export declare function toAddressV2(key: HdKey): string;
 /** v2 address for raw 32-byte public key material (cross-language KAT hook). */
 export declare function pubkeyToAddressV2(pubkey: Uint8Array): string;
 /** Address format used for newly created accounts. */
-export type AddressVersion = 1 | 2;
+export type AddressVersion = 1 | 2 | 3;
 export interface AddressAliases {
     /** Legacy 15-character address. */
     v1: string;
@@ -56,11 +56,11 @@ export interface AddressAliases {
  * keep a v1-era session valid after the user upgrades to v2.
  */
 export declare function addressAliases(pubkey: Uint8Array): AddressAliases;
-/** 1 for a 15-char legacy address, 2 for a 25-char address, null if malformed. */
+/** 1 for a 15-char legacy address, 2 for 25 chars, 3 for 47, null if malformed. */
 export declare function addressVersionOf(addr: string): AddressVersion | null;
-/** Derive the address for `key` at the requested width. */
+/** Derive the address for `key` at the requested width (v1/v2 only). */
 export declare function toAddressVersioned(key: HdKey, version: AddressVersion): string;
-/** True for a well-formed v1 (15) or v2 (25) `.sp` address. */
+/** True for a well-formed v1 (15), v2 (25) or v3 (47) `.sp` address. */
 export declare function isValidAddress(addr: string): boolean;
 /** Stretch 16-byte entropy to a 64-byte seed (matches Zig wallet). */
 export declare function seedFromEntropy(entropy: Uint8Array): Uint8Array;

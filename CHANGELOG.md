@@ -4,6 +4,14 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
 ## Unreleased
 
+### Changed
+- **New wallets default to v3-PQC.** `HdWallet.generate()`, `fromEntropy()`,
+  `fromMnemonic()`, `fromBip39Mnemonic()`, `fromBip39Entropy()` and `fromSeed()`
+  now derive 44-char (47 with `.sp`) algorithm-tagged addresses with a hybrid
+  Ed25519 ‖ ML-DSA-65 key, and `sign()` emits a `sig_version: 3` envelope.
+  v1/v2 wallets remain available by passing `1` or `2` to the factories.
+  `SignedTx.sig_version` is widened to `1 | 2 | 3 | 4` and gains `alg`.
+
 ### Added
 - **Post-quantum signing (P23-T5)** — additive; existing Ed25519 wallets are
   unchanged:

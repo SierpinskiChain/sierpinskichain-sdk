@@ -26,8 +26,10 @@ export interface SignedTx {
   signature: string;
   /** 32-byte sender public key, lowercase hex */
   pubkey: string;
-  /** Signature domain version (1 = legacy, 2 = chain-id bound). Absent means 1. */
-  sig_version?: SigVersion;
+  /** Signature domain version: 1 legacy, 2 chain-bound, 3 hybrid PQ, 4 PQ-only. */
+  sig_version?: 1 | 2 | 3 | 4;
+  /** Address-registry algorithm ID for v3/v4 PQ envelopes (2–5). */
+  alg?: number;
 }
 
 export interface SignOptions {

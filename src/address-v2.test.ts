@@ -65,17 +65,23 @@ describe("address v2 (128-bit, dual-accept)", () => {
 });
 
 import { HdWallet } from "./wallet-core.js";
+import { verifyTransferPq, PQ_ALG } from "./wallet-pq.js";
 
 describe("HdWallet address version", () => {
-  test("defaults to v2 and signs from the same address", () => {
+  test("defaults to v3 hybrid PQ and signs from the same address", () => {
     const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7));
-    expect(w.addressVersion).toBe(2);
+    expect(w.addressVersion).toBe(3);
     const addr = w.address(0);
-    expect(addr.length).toBe(25);
+    expect(addr.length).toBe(47);
+    expect(addr.endsWith(".sp")).toBe(true);
     expect(isValidAddress(addr)).toBe(true);
 
     const signed = w.sign(0, w.address(1), 1000n);
     expect(signed.from).toBe(addr);
+    expect(signed.sig_version).toBe(3);
+    expect(signed.alg).toBe(PQ_ALG.hybridEd25519Mldsa65);
+    expect(signed.signature.length).toBe((64 + 3309) * 2);
+    expect(verifyTransferPq(signed as never)).toBe(true);
   });
 
   test("v1 can still be requested explicitly", () => {
@@ -87,7 +93,7 @@ describe("HdWallet address version", () => {
   });
 
   test("sign(..., { version: 2, chainId }) produces a chain-bound v2 signature", () => {
-    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7));
+    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7), 2);
     const signed = w.sign(0, w.address(1), 1000n, { version: 2, chainId: 2n });
     expect(signed.sig_version).toBe(2);
     // Verifies only against the same chain id.
@@ -95,8 +101,8 @@ describe("HdWallet address version", () => {
     expect(verifyTransaction(signed, { chainId: 3n })).toBe(false);
   });
 
-  test("sign without options stays legacy (no chain binding)", () => {
-    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7));
+  test("sign without options stays legacy on a v2 wallet", () => {
+    const w = HdWallet.fromEntropy(new Uint8Array(16).fill(7), 2);
     const signed = w.sign(0, w.address(1), 1000n);
     expect(signed.sig_version).toBeUndefined();
     expect(verifyTransaction(signed)).toBe(true);

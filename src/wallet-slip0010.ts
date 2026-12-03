@@ -119,7 +119,7 @@ export function pubkeyToAddressV2(pubkey: Uint8Array): string {
 }
 
 /** Address format used for newly created accounts. */
-export type AddressVersion = 1 | 2;
+export type AddressVersion = 1 | 2 | 3;
 
 export interface AddressAliases {
   /** Legacy 15-character address. */
@@ -136,24 +136,29 @@ export function addressAliases(pubkey: Uint8Array): AddressAliases {
   return { v1: pubkeyToAddressV1(pubkey), v2: pubkeyToAddressV2(pubkey) };
 }
 
-/** 1 for a 15-char legacy address, 2 for a 25-char address, null if malformed. */
+/** 1 for a 15-char legacy address, 2 for 25 chars, 3 for 47, null if malformed. */
 export function addressVersionOf(addr: string): AddressVersion | null {
   if (!isValidAddress(addr)) return null;
-  return addr.length === 15 ? 1 : 2;
+  if (addr.length === 15) return 1;
+  if (addr.length === 47) return 3;
+  return 2;
 }
 
-/** Derive the address for `key` at the requested width. */
+/** Derive the address for `key` at the requested width (v1/v2 only). */
 export function toAddressVersioned(key: HdKey, version: AddressVersion): string {
+  if (version === 3) {
+    throw new Error("v3 addresses are algorithm-tagged: use addressV3(alg, pk)");
+  }
   return version === 2 ? toAddressV2(key) : toAddress(key);
 }
 
-/** True for a well-formed v1 (15) or v2 (25) `.sp` address. */
+/** True for a well-formed v1 (15), v2 (25) or v3 (47) `.sp` address. */
 export function isValidAddress(addr: string): boolean {
   const B58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
   if (addr.endsWith(".sp")) {
     const body = addr.slice(0, -3);
     if (!B58.test(body)) return false;
-    return body.length === 12 || body.length === V2_ADDRESS_LEN;
+    return body.length === 12 || body.length === V2_ADDRESS_LEN || body.length === 44;
   }
   return false;
 }

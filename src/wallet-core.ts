@@ -20,6 +20,8 @@ import {
 } from "./bip39.js";
 import { signTransaction } from "./wallet-transaction.js";
 import type { SignedTx, SignOptions } from "./wallet-transaction.js";
+import { addressV3, derivePqKey, PQ_ALG, signTransferPq } from "./wallet-pq.js";
+import type { PqKey } from "./wallet-pq.js";
 
 const MAX_ACCOUNTS = 64;
 
@@ -35,6 +37,8 @@ export type SeedFormat = "legacy-sp-v1" | "bip39";
 export class HdWallet {
   readonly #entropy: Uint8Array;
   readonly #keys: Map<number, HdKey> = new Map();
+  /** Derived ML-DSA keys for v3 accounts (cached: keygen is expensive). */
+  readonly #pqKeys: Map<number, PqKey> = new Map();
   #nonce = 0n;
   #seedFormat: SeedFormat;
   /** Never persisted: the BIP39 passphrase is supplied at unlock time. */
@@ -42,16 +46,15 @@ export class HdWallet {
   /** Cached derived seed (or a pre-derived seed restored from an encrypted vault). */
   #seedCache?: Uint8Array;
   /**
-   * Address width for this wallet. Defaults to v2 (22 chars, 128-bit), which
-   * is the Mainnet recommendation. Signing and address derivation always use
-   * the same version, so the signed preimage's `from` matches the address the
-   * wallet reports.
+   * Address width for this wallet. Defaults to **v3** (44 chars + `.sp`,
+   * 256-bit, algorithm-tagged, hybrid Ed25519 ‖ ML-DSA-65). Use
+   * `fromEntropyVersioned(..., 1 | 2)` to create legacy/dual-accept wallets.
    */
-  #addressVersion: AddressVersion = 2;
+  #addressVersion: AddressVersion = 3;
 
   private constructor(
     entropy: Uint8Array,
-    version: AddressVersion = 2,
+    version: AddressVersion = 3,
     seedFormat: SeedFormat = "legacy-sp-v1",
     bip39Passphrase = "",
   ) {
@@ -78,12 +81,12 @@ export class HdWallet {
   // ── Factories ───────────────────────────────────────────────────────────────
 
   /** Create a new wallet. Defaults to BIP39 (12 words, 128-bit). */
-  static generate(version: AddressVersion = 2): HdWallet {
+  static generate(version: AddressVersion = 3): HdWallet {
     return HdWallet.generateBip39(version);
   }
 
   /** Create a new legacy-format wallet (16 words + 17th checksum). */
-  static generateLegacy(version: AddressVersion = 2): HdWallet {
+  static generateLegacy(version: AddressVersion = 3): HdWallet {
     return new HdWallet(generateEntropy(), version, "legacy-sp-v1");
   }
 
@@ -92,7 +95,7 @@ export class HdWallet {
    * the default `generate()` still creates a legacy wallet until the UI switch.
    */
   static generateBip39(
-    version: AddressVersion = 2,
+    version: AddressVersion = 3,
     entropyBytes: 16 | 20 | 24 | 28 | 32 = 16,
     passphrase = "",
   ): HdWallet {
@@ -107,7 +110,7 @@ export class HdWallet {
    */
   static fromMnemonic(
     words: string[],
-    version: AddressVersion = 2,
+    version: AddressVersion = 3,
     passphrase = "",
   ): HdWallet | null {
     const legacy = mnemonicToEntropyAny(words);
@@ -120,7 +123,7 @@ export class HdWallet {
   /** Restore a BIP39 wallet explicitly (12/15/18/21/24 words). */
   static fromBip39Mnemonic(
     words: string[],
-    version: AddressVersion = 2,
+    version: AddressVersion = 3,
     passphrase = "",
   ): HdWallet | null {
     const entropy = mnemonicToEntropyBip39(words.join(" "));
@@ -129,7 +132,7 @@ export class HdWallet {
   }
 
   /** Create a wallet from raw 16-byte legacy entropy. */
-  static fromEntropy(entropy: Uint8Array, version: AddressVersion = 2): HdWallet {
+  static fromEntropy(entropy: Uint8Array, version: AddressVersion = 3): HdWallet {
     if (entropy.length !== 16) throw new RangeError("entropy must be 16 bytes");
     return new HdWallet(new Uint8Array(entropy), version, "legacy-sp-v1");
   }
@@ -137,7 +140,7 @@ export class HdWallet {
   /** Create a wallet from raw BIP39 entropy (16/20/24/28/32 bytes). */
   static fromBip39Entropy(
     entropy: Uint8Array,
-    version: AddressVersion = 2,
+    version: AddressVersion = 3,
     passphrase = "",
   ): HdWallet {
     if (![16, 20, 24, 28, 32].includes(entropy.length)) {
@@ -155,7 +158,7 @@ export class HdWallet {
     seed: Uint8Array,
     entropy: Uint8Array,
     seedFormat: SeedFormat,
-    version: AddressVersion = 2,
+    version: AddressVersion = 3,
   ): HdWallet {
     if (seed.length !== 64) throw new RangeError("seed must be 64 bytes");
     const wallet = new HdWallet(new Uint8Array(entropy), version, seedFormat);
@@ -222,20 +225,43 @@ export class HdWallet {
     return key;
   }
 
-  /** Address for `key` at this wallet's configured width. */
-  #addressFor(key: HdKey): string {
+  /** Derive (and cache) the ML-DSA key for account `index` (v3 wallets). */
+  #pqKey(index: number): PqKey {
+    const cached = this.#pqKeys.get(index);
+    if (cached) return cached;
+    const pq = derivePqKey(this.deriveAccount(index));
+    this.#pqKeys.set(index, pq);
+    return pq;
+  }
+
+  /** Full public key for an account: Ed25519 (v1/v2) or Ed25519‖ML-DSA (v3). */
+  #publicKeyBytes(index: number): Uint8Array {
+    const edPk = toPublicKeyBytes(this.deriveAccount(index));
+    if (this.#addressVersion !== 3) return edPk;
+    const pqPk = this.#pqKey(index).publicKey;
+    const out = new Uint8Array(edPk.length + pqPk.length);
+    out.set(edPk, 0);
+    out.set(pqPk, edPk.length);
+    return out;
+  }
+
+  /** Address for account `index` at this wallet's configured width. */
+  #addressFor(index: number): string {
+    if (this.#addressVersion === 3) {
+      return addressV3(PQ_ALG.hybridEd25519Mldsa65, this.#publicKeyBytes(index));
+    }
+    const key = this.deriveAccount(index);
     return this.#addressVersion === 2 ? toAddressV2(key) : toAddress(key);
   }
 
   /** Return the .sp address for account `index`. */
   address(index: number): string {
-    return this.#addressFor(this.deriveAccount(index));
+    return this.#addressFor(index);
   }
 
   /** Return the hex-encoded public key for account `index`. */
   publicKey(index: number): string {
-    const pub = toPublicKeyBytes(this.deriveAccount(index));
-    return Array.from(pub, (b) => b.toString(16).padStart(2, "0")).join("");
+    return Array.from(this.#publicKeyBytes(index), (b) => b.toString(16).padStart(2, "0")).join("");
   }
 
   // ── Signing ──────────────────────────────────────────────────────────────────
@@ -251,8 +277,21 @@ export class HdWallet {
    */
   sign(fromIndex: number, to: string, amount: bigint, opts: SignOptions = {}): SignedTx {
     const key  = this.deriveAccount(fromIndex);
-    const from = this.#addressFor(key);
+    const from = this.#addressFor(fromIndex);
     this.#nonce++;
+    if (this.#addressVersion === 3) {
+      const pq = signTransferPq(key, from, to, amount, this.#nonce, { chainId: opts.chainId });
+      return {
+        from: pq.from,
+        to: pq.to,
+        amount: pq.amount,
+        nonce: pq.nonce,
+        signature: pq.signature,
+        pubkey: pq.pubkey,
+        sig_version: pq.sig_version,
+        alg: pq.alg,
+      };
+    }
     return signTransaction(key, from, to, amount, this.#nonce, opts);
   }
 

@@ -13,18 +13,18 @@ const BIP39_TREZOR_ADDRESS = "3z6SpmTQhEmnas5M4TQGPV.sp";
 
 describe("wallet seed formats", () => {
   test("legacy derivation is unchanged by the seed-format tag", () => {
-    const fromEntropy = HdWallet.fromEntropy(LEGACY_ENTROPY);
+    const fromEntropy = HdWallet.fromEntropy(LEGACY_ENTROPY, 2);
     expect(fromEntropy.seedFormat).toBe("legacy-sp-v1");
     expect(fromEntropy.address(0)).toBe(LEGACY_ADDRESS);
 
-    const restored = HdWallet.fromMnemonic(entropyToMnemonic(LEGACY_ENTROPY));
+    const restored = HdWallet.fromMnemonic(entropyToMnemonic(LEGACY_ENTROPY), 2);
     expect(restored).not.toBeNull();
     expect(restored!.seedFormat).toBe("legacy-sp-v1");
     expect(restored!.address(0)).toBe(LEGACY_ADDRESS);
   });
 
   test("BIP39 wallet derives from the BIP39 seed", () => {
-    const wallet = HdWallet.fromBip39Mnemonic(BIP39_PHRASE.split(" "));
+    const wallet = HdWallet.fromBip39Mnemonic(BIP39_PHRASE.split(" "), 2);
     expect(wallet).not.toBeNull();
     expect(wallet!.seedFormat).toBe("bip39");
     expect(wallet!.isBip39).toBe(true);
@@ -51,7 +51,7 @@ describe("wallet seed formats", () => {
     const restored = HdWallet.fromFileString(wallet.toFileString());
     expect(restored).not.toBeNull();
     expect(restored!.seedFormat).toBe("bip39");
-    expect(restored!.address(0)).toBe(BIP39_EMPTY_ADDRESS);
+    expect(restored!.address(0)).toBe(wallet.address(0));
   });
 
   test("generate() defaults to BIP39 12 words; generateLegacy() stays legacy", () => {
@@ -69,6 +69,6 @@ describe("wallet seed formats", () => {
   test("fromSeed reproduces the derived account without the passphrase", () => {
     const wallet = HdWallet.fromBip39Mnemonic(BIP39_PHRASE.split(" "))!;
     const restored = HdWallet.fromSeed(wallet.seed, new Uint8Array(16), "bip39");
-    expect(restored.address(0)).toBe(BIP39_EMPTY_ADDRESS);
+    expect(restored.address(0)).toBe(wallet.address(0));
   });
 });
