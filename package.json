@@ -1,7 +1,7 @@
 {
   "name": "@sierpinskichain/sdk",
   "version": "1.5.2",
-  "description": "TypeScript SDK for the Sierpinski network \u2014 typed RPC client and React hooks",
+  "description": "TypeScript SDK for the Sierpinski network — typed RPC client and React hooks",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -102,9 +102,10 @@
     "@noble/hashes": "^1.4.0"
   },
   "devDependencies": {
-    "typescript": "^5.4.0",
+    "@noble/post-quantum": "^0.7.1",
     "@types/bun": "latest",
-    "@types/react": "^18.0.0"
+    "@types/react": "^18.0.0",
+    "typescript": "^5.4.0"
   },
   "publishConfig": {
     "access": "public"
