@@ -154,16 +154,37 @@ export type { SignedContractCall, SignedCallerAuth, SignOptions } from "./wallet
 export {
   SIG_VERSION_LEGACY,
   SIG_VERSION_V2,
+  SIG_VERSION_V3,
+  SIG_VERSION_V4,
   DOMAIN_PREFIX,
+  DOMAIN_PREFIX_V3,
   DomainTag,
   transferPreimage,
   tokenTransferPreimage,
   callerAuthPreimage,
+  transferPreimageV3,
+  tokenTransferPreimageV3,
+  callerAuthPreimageV3,
   callerAuthSigningBytesLegacy,
   mpcThresholdPreimage,
   issuerIdFromPublicKey,
 } from "./domain.js";
-export type { SigVersion } from "./domain.js";
+export type { SigVersion, PqSigVersion } from "./domain.js";
+
+// ── Post-quantum signing ─────────────────────────────────────────────────────
+export {
+  PQ_ALG,
+  V3_ADDRESS_LEN,
+  V3_FULL_LEN,
+  addressV3,
+  isV3Address,
+  derivePqKey,
+  pqSign,
+  pqVerify,
+  signTransferPq,
+  verifyTransferPq,
+} from "./wallet-pq.js";
+export type { PqAlg, PqKey, PqSignedTx, PqSignOptions } from "./wallet-pq.js";
 
 // ── MPC (threshold signing) ──────────────────────────────────────────────────
 export { MpcClient } from "./mpc-client.js";

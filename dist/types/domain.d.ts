@@ -36,4 +36,15 @@ export declare function callerAuthSigningBytesLegacy(method: string, principal: 
  * little-endian u64. Mirrors `trust_sync.issuerIdFromPublicKey`.
  */
 export declare function issuerIdFromPublicKey(pubkey: Uint8Array): bigint;
+export declare const SIG_VERSION_V3: 3;
+export declare const SIG_VERSION_V4: 4;
+export type PqSigVersion = typeof SIG_VERSION_V3 | typeof SIG_VERSION_V4;
+/** Domain prefix for every v3 preimage (ASCII, 6 bytes). */
+export declare const DOMAIN_PREFIX_V3 = "SPC/v3";
+/** v3 native transfer preimage: `"SPC/v3" || tag || chain_id || alg || ...`. */
+export declare function transferPreimageV3(chainId: bigint, from: string, to: string, amount: bigint, nonce: bigint, alg: number): Uint8Array;
+/** v3 token-transfer preimage. */
+export declare function tokenTransferPreimageV3(chainId: bigint, from: string, tokenSymbol: string, to: string, amount: bigint, nonce: bigint, alg: number): Uint8Array;
+/** v3 caller-auth preimage. */
+export declare function callerAuthPreimageV3(chainId: bigint, method: string, principal: bigint, timestampMs: number | bigint, nonce: bigint, alg: number): Uint8Array;
 //# sourceMappingURL=domain.d.ts.map

@@ -138,4 +138,45 @@ export function issuerIdFromPublicKey(pubkey) {
     const digest = blake3(pubkey);
     return new DataView(digest.buffer, digest.byteOffset, 8).getBigUint64(0, true);
 }
+// ── v3/v4 (algorithm-tagged) preimages ──────────────────────────────────────
+// Mirrors `zig/src/core/domain.zig`. The algorithm byte is the address-registry
+// ID and is also hashed into the v3 address.
+export const SIG_VERSION_V3 = 3;
+export const SIG_VERSION_V4 = 4;
+/** Domain prefix for every v3 preimage (ASCII, 6 bytes). */
+export const DOMAIN_PREFIX_V3 = "SPC/v3";
+function headerV3(tag, chainId, alg) {
+    return concat([utf8(DOMAIN_PREFIX_V3), Uint8Array.of(tag), u64le(chainId), Uint8Array.of(alg & 0xff)]);
+}
+/** v3 native transfer preimage: `"SPC/v3" || tag || chain_id || alg || ...`. */
+export function transferPreimageV3(chainId, from, to, amount, nonce, alg) {
+    return concat([
+        headerV3(DomainTag.transfer, chainId, alg),
+        lp1(utf8(from)),
+        lp1(utf8(to)),
+        u64le(amount),
+        u64le(nonce),
+    ]);
+}
+/** v3 token-transfer preimage. */
+export function tokenTransferPreimageV3(chainId, from, tokenSymbol, to, amount, nonce, alg) {
+    return concat([
+        headerV3(DomainTag.tokenTransfer, chainId, alg),
+        lp1(utf8(from)),
+        lp1(utf8(tokenSymbol), 32),
+        lp1(utf8(to)),
+        u64le(amount),
+        u64le(nonce),
+    ]);
+}
+/** v3 caller-auth preimage. */
+export function callerAuthPreimageV3(chainId, method, principal, timestampMs, nonce, alg) {
+    return concat([
+        headerV3(DomainTag.callerAuth, chainId, alg),
+        lp2(utf8(method)),
+        u64le(principal),
+        u64le(BigInt(timestampMs)),
+        u64le(nonce),
+    ]);
+}
 //# sourceMappingURL=domain.js.map

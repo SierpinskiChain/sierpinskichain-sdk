@@ -1,6 +1,6 @@
 {
   "name": "@sierpinskichain/sdk",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "TypeScript SDK for the Sierpinski network — typed RPC client and React hooks",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -99,10 +99,10 @@
   },
   "dependencies": {
     "@noble/curves": "^1.4.0",
-    "@noble/hashes": "^1.4.0"
+    "@noble/hashes": "^1.4.0",
+    "@noble/post-quantum": "^0.7.1"
   },
   "devDependencies": {
-    "@noble/post-quantum": "^0.7.1",
     "@types/bun": "latest",
     "@types/react": "^18.0.0",
     "typescript": "^5.4.0"

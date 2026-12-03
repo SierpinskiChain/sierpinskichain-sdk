@@ -5,6 +5,19 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
 ## Unreleased
 
 ### Added
+- **Post-quantum signing (P23-T5)** — additive; existing Ed25519 wallets are
+  unchanged:
+  - `derivePqKey()` — HKDF-SHA256 derivation of an ML-DSA key from the Ed25519
+    HD key (one mnemonic, deterministic keys, nothing new to back up).
+  - `signTransferPq()` / `verifyTransferPq()` — hybrid (`sig_version` 3:
+    Ed25519 ‖ ML-DSA, both must verify) and PQ-only (`sig_version` 4).
+  - `addressV3()` / `isV3Address()` — 256-bit, algorithm-tagged `.sp`
+    addresses (47 chars).
+  - v3 preimages: `transferPreimageV3`, `tokenTransferPreimageV3`,
+    `callerAuthPreimageV3`, with `SIG_VERSION_V3`/`SIG_VERSION_V4`.
+  - `@noble/post-quantum` is now a runtime dependency.
+  - Byte compatibility is pinned by cross-language KATs (`pq-kat.test.ts`)
+    against the Zig implementation.
 - **MPC (threshold signing) surface** — additive; single-key signing is unchanged:
   - `@sierpinskichain/sdk/mpc`: `MpcClient` (coordinator transport + in-memory
     sessions), envelope binding (byte-compatible with `services/mpc`), typed
