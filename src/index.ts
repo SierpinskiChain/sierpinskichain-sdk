@@ -310,3 +310,23 @@ export type {
   StepStatus,
   TokenHolding,
 } from "./legacy-migration.js";
+
+export {
+  V3_FULL_LEN as PQ_MIGRATION_V3_FULL_LEN,
+  planPqMigration,
+  newPqJournal,
+  resumePqJournal,
+  markPqStep,
+  pqJournalProgress,
+  pqStepKey,
+} from "./pq-migration.js";
+export type {
+  PqJournalStep,
+  PqMigrationInput,
+  PqMigrationJournal,
+  PqMigrationPlan,
+  PqMigrationStep,
+  PqStepKind,
+} from "./pq-migration.js";
+export { pqAccountAddress } from "./wallet-pq.js";
+export type { PqAccount } from "./wallet-pq.js";

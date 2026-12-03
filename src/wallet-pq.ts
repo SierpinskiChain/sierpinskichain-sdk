@@ -79,6 +79,33 @@ export function isV3Address(addr: string): boolean {
   return addr.length === V3_FULL_LEN && addr.endsWith(".sp");
 }
 
+export interface PqAccount {
+  /** v3 `.sp` address for this key under `alg`. */
+  address: string;
+  /** Address-registry algorithm id the address commits to. */
+  alg: PqAlg;
+}
+
+/**
+ * Derive the v3 address for an Ed25519 HD key. `hybrid` (default) commits to
+ * Ed25519‖ML-DSA; `pq-only` commits to the ML-DSA key alone (post-sunset).
+ */
+export function pqAccountAddress(
+  key: HdKey,
+  opts: { mode?: "hybrid" | "pq-only"; alg?: "mldsa65" | "mldsa87" } = {},
+): PqAccount {
+  const mode = opts.mode ?? "hybrid";
+  const px = opts.alg ?? "mldsa65";
+  const pq = derivePqKey(key, px);
+  if (mode === "pq-only") {
+    const alg = px === "mldsa87" ? PQ_ALG.mldsa87 : PQ_ALG.mldsa65;
+    return { address: addressV3(alg, pq.publicKey), alg };
+  }
+  const alg = px === "mldsa87" ? PQ_ALG.hybridEd25519Mldsa87 : PQ_ALG.hybridEd25519Mldsa65;
+  const pk = concat([toPublicKeyBytes(key), pq.publicKey]);
+  return { address: addressV3(alg, pk), alg };
+}
+
 export interface PqKey {
   alg: "mldsa65" | "mldsa87";
   seed: Uint8Array;
