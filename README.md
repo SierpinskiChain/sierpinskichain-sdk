@@ -58,13 +58,13 @@ const client = new MpcClient({
 client.openSession({ autoApprove: true });
 
 const signer = createMpcSigner({
-  account: "6twJ7NGdpFm73sgy4jbmtp.sp",
+  account: "HGu5FQ9mxrbSjGHEaAHJWMV3FiuvjsNwZAixDuNkRJNS.sp",
   groupPubkeyHex: "00…1f", // 32-byte FROST group key
   policyId: "group:42",
   client,
 });
 
-const tx = await signer.signTransaction("6twJ7NGdpFm73sgy4jbmtp.sp", recipient, 1_000n, nonce);
+const tx = await signer.signTransaction("HGu5FQ9mxrbSjGHEaAHJWMV3FiuvjsNwZAixDuNkRJNS.sp", recipient, 1_000n, nonce);
 await spc.sendTransaction(tx);
 ```
 
