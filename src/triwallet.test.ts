@@ -90,6 +90,33 @@ describe("parseSignResult", () => {
     expect(out.signature).toBe("0xabc");
     expect(out.pubkey).toBe("0xdef");
   });
+
+  test("keeps the v3 PQ binding from an object result", () => {
+    const pq = {
+      address: "11111111111111111111111111111111111111111111.sp",
+      alg: 4,
+      pqPubkey: "0x" + "33".repeat(1952),
+      pqSignature: "0x" + "44".repeat(3309),
+    };
+    const out = parseSignResult({ signature: "0xabc", pubkey: "0xdef", pq });
+    expect(out.pq).toEqual(pq);
+  });
+
+  test("keeps the v3 PQ binding from a JSON-string result", () => {
+    const pq = { alg: 4, pqPubkey: "0x33", pqSignature: "0x44" };
+    const out = parseSignResult(
+      JSON.stringify({ signature: "0xabc", pubkey: "0xdef", pq }),
+    );
+    expect(out.pq).toEqual(pq);
+  });
+
+  test("drops unknown PQ fields and ignores a non-object pq", () => {
+    const out = parseSignResult({ signature: "s", pubkey: "p", pq: { alg: 4, junk: "x" } });
+    expect(out.pq).toEqual({ alg: 4 });
+
+    const none = parseSignResult({ signature: "s", pubkey: "p", pq: "nope" });
+    expect(none.pq).toBeUndefined();
+  });
 });
 
 // ── isStandalonePwa / shouldUseRedirectFlow ──────────────────────────────────

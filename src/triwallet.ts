@@ -287,9 +287,47 @@ export function resolveConnectedAddress(
   return match ?? null;
 }
 
+/**
+ * TriWallet's post-quantum binding for a v3 account. The wallet returns this
+ * alongside the Ed25519 half of `spc_signMessage`; both halves sign the same
+ * text, and the v3 address commits to the concatenated hybrid key.
+ */
+export interface TriWalletPqBinding {
+  /** The v3 address the PQ half binds to (when the wallet reports it). */
+  address?: string;
+  /** Algorithm id: 4 = hybrid Ed25519 ‖ ML-DSA-65. */
+  alg?: number;
+  /** ML-DSA public key, hex. */
+  pqPubkey?: string;
+  /** ML-DSA signature over the same text, hex. */
+  pqSignature?: string;
+}
+
 export interface TriWalletSignResult {
-  signature: string;  // hex, with or without 0x prefix
-  pubkey: string;     // hex, with or without 0x prefix
+  signature: string; // hex, with or without 0x prefix
+  pubkey: string; // hex, with or without 0x prefix
+  /**
+   * Present for a v3 account: the ML-DSA half of the same signature.
+   *
+   * A v3 address commits to the full hybrid key, so a bare Ed25519 envelope
+   * cannot bind it. Concatenate `pubkey ‖ pq.pqPubkey` and
+   * `signature ‖ pq.pqSignature` to build the hybrid envelope the node expects
+   * (`caller_alg: 4`, `caller_sig_version: 3`). Absent for v1/v2 accounts and
+   * older wallets.
+   */
+  pq?: TriWalletPqBinding;
+}
+
+/** Keep only the recognized PQ fields, so a wallet extension cannot smuggle junk. */
+function parsePqBinding(raw: unknown): TriWalletPqBinding | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const obj = raw as Record<string, unknown>;
+  const out: TriWalletPqBinding = {};
+  if (typeof obj.address === "string") out.address = obj.address;
+  if (typeof obj.alg === "number") out.alg = obj.alg;
+  if (typeof obj.pqPubkey === "string") out.pqPubkey = obj.pqPubkey;
+  if (typeof obj.pqSignature === "string") out.pqSignature = obj.pqSignature;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
@@ -301,19 +339,23 @@ export interface TriWalletSignResult {
 export function parseSignResult(raw: unknown): TriWalletSignResult {
   if (typeof raw === "string") {
     try {
-      const parsed = JSON.parse(raw) as { signature?: unknown; pubkey?: unknown };
+      const parsed = JSON.parse(raw) as { signature?: unknown; pubkey?: unknown; pq?: unknown };
+      const pq = parsePqBinding(parsed.pq);
       return {
         signature: typeof parsed.signature === "string" ? parsed.signature : raw,
         pubkey: typeof parsed.pubkey === "string" ? parsed.pubkey : "",
+        ...(pq ? { pq } : {}),
       };
     } catch {
       return { signature: raw, pubkey: "" };
     }
   }
-  const obj = raw as { signature?: unknown; pubkey?: unknown } | null | undefined;
+  const obj = raw as { signature?: unknown; pubkey?: unknown; pq?: unknown } | null | undefined;
+  const pq = parsePqBinding(obj?.pq);
   return {
     signature: typeof obj?.signature === "string" ? obj.signature : "",
     pubkey: typeof obj?.pubkey === "string" ? obj.pubkey : "",
+    ...(pq ? { pq } : {}),
   };
 }
 

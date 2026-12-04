@@ -117,7 +117,7 @@ Available helpers:
 - `redirectSendTransaction(params)` — send a transaction via redirect.
 - `redirectRequest(method, params, walletUrl?, returnUri?)` — generic redirect for any `DappMethod`.
 - `consumeWalletRedirect()` — read and clear the `spc_response` result from the URL.
-- `parseSignResult(raw)` — normalize TriWallet's sign response (it returns a JSON-encoded string; this handles both string and object shapes).
+- `parseSignResult(raw)` — normalize TriWallet's sign response (it returns a JSON-encoded string; this handles both string and object shapes). For a v3 account it also returns `pq`, the ML-DSA half of the same signature: concatenate `pubkey ‖ pq.pqPubkey` and `signature ‖ pq.pqSignature` to build the hybrid caller-auth envelope.
 
 ## Release Channels
 

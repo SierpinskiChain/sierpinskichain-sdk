@@ -68,9 +68,8 @@ export declare class SierpinskiClient {
     /**
      * Get registered .sp names for an address.
      *
-     * Note: the node exposes `lookupAddress` (name → owner), not an
-     * owner → names index, so this remains a placeholder until the registry
-     * gains that query. `spc_getNames` was never implemented by the node.
+     * Calls the node's `getNames` reverse index (owner → names). Returns `[]`
+     * when the address owns no names or the node predates the index.
      */
     getSpNames(address: string): Promise<Array<{
         name: string;
@@ -78,6 +77,11 @@ export declare class SierpinskiClient {
         registeredAt: string;
         expiresAt: string;
     }>>;
+    /**
+     * Resolve a `.sp` name to the full address it points at (v1/v2/v3).
+     * Returns `null` when the name is not registered.
+     */
+    resolveName(name: string): Promise<string | null>;
     /** Get KYC SBTs for an address. */
     getSbts(address: string): Promise<Array<{
         sbt_id: number;

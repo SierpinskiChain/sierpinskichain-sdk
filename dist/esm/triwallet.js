@@ -175,6 +175,22 @@ export function resolveConnectedAddress(result, storedAddress) {
     const match = result.accounts.find((a) => candidates.includes(a));
     return match ?? null;
 }
+/** Keep only the recognized PQ fields, so a wallet extension cannot smuggle junk. */
+function parsePqBinding(raw) {
+    if (!raw || typeof raw !== "object")
+        return undefined;
+    const obj = raw;
+    const out = {};
+    if (typeof obj.address === "string")
+        out.address = obj.address;
+    if (typeof obj.alg === "number")
+        out.alg = obj.alg;
+    if (typeof obj.pqPubkey === "string")
+        out.pqPubkey = obj.pqPubkey;
+    if (typeof obj.pqSignature === "string")
+        out.pqSignature = obj.pqSignature;
+    return Object.keys(out).length > 0 ? out : undefined;
+}
 /**
  * Normalize a TriWallet sign response. TriWallet returns `spc_signMessage` as
  * a JSON-encoded string `{"signature":"0x…","pubkey":"0x…"}` (and older
@@ -185,9 +201,11 @@ export function parseSignResult(raw) {
     if (typeof raw === "string") {
         try {
             const parsed = JSON.parse(raw);
+            const pq = parsePqBinding(parsed.pq);
             return {
                 signature: typeof parsed.signature === "string" ? parsed.signature : raw,
                 pubkey: typeof parsed.pubkey === "string" ? parsed.pubkey : "",
+                ...(pq ? { pq } : {}),
             };
         }
         catch {
@@ -195,9 +213,11 @@ export function parseSignResult(raw) {
         }
     }
     const obj = raw;
+    const pq = parsePqBinding(obj?.pq);
     return {
         signature: typeof obj?.signature === "string" ? obj.signature : "",
         pubkey: typeof obj?.pubkey === "string" ? obj.pubkey : "",
+        ...(pq ? { pq } : {}),
     };
 }
 export function signMessageWithTriWallet(message, walletUrl = TRIWALLET_URL) {

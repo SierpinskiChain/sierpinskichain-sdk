@@ -80,9 +80,34 @@ export declare function addressAliasMap(result: TriWalletConnectResult): Record<
  * directly. Never compare addresses by length truncation.
  */
 export declare function resolveConnectedAddress(result: TriWalletConnectResult, storedAddress: string): string | null;
+/**
+ * TriWallet's post-quantum binding for a v3 account. The wallet returns this
+ * alongside the Ed25519 half of `spc_signMessage`; both halves sign the same
+ * text, and the v3 address commits to the concatenated hybrid key.
+ */
+export interface TriWalletPqBinding {
+    /** The v3 address the PQ half binds to (when the wallet reports it). */
+    address?: string;
+    /** Algorithm id: 4 = hybrid Ed25519 ‖ ML-DSA-65. */
+    alg?: number;
+    /** ML-DSA public key, hex. */
+    pqPubkey?: string;
+    /** ML-DSA signature over the same text, hex. */
+    pqSignature?: string;
+}
 export interface TriWalletSignResult {
     signature: string;
     pubkey: string;
+    /**
+     * Present for a v3 account: the ML-DSA half of the same signature.
+     *
+     * A v3 address commits to the full hybrid key, so a bare Ed25519 envelope
+     * cannot bind it. Concatenate `pubkey ‖ pq.pqPubkey` and
+     * `signature ‖ pq.pqSignature` to build the hybrid envelope the node expects
+     * (`caller_alg: 4`, `caller_sig_version: 3`). Absent for v1/v2 accounts and
+     * older wallets.
+     */
+    pq?: TriWalletPqBinding;
 }
 /**
  * Normalize a TriWallet sign response. TriWallet returns `spc_signMessage` as

@@ -223,13 +223,28 @@ class SierpinskiClient {
     /**
      * Get registered .sp names for an address.
      *
-     * Note: the node exposes `lookupAddress` (name → owner), not an
-     * owner → names index, so this remains a placeholder until the registry
-     * gains that query. `spc_getNames` was never implemented by the node.
+     * Calls the node's `getNames` reverse index (owner → names). Returns `[]`
+     * when the address owns no names or the node predates the index.
      */
     async getSpNames(address) {
-        void address;
-        return [];
+        const res = await this.#rpc("getNames", { address, caller_principal: 0 });
+        if (!res || !Array.isArray(res.names))
+            return [];
+        return res.names.map((name) => ({
+            name,
+            owner: address,
+            registeredAt: "",
+            expiresAt: "",
+        }));
+    }
+    /**
+     * Resolve a `.sp` name to the full address it points at (v1/v2/v3).
+     * Returns `null` when the name is not registered.
+     */
+    async resolveName(name) {
+        const res = await this.#rpc("lookupAddress", { address: name, caller_principal: 0 });
+        const owner = res?.owner_address;
+        return res?.found && owner ? owner : null;
     }
     /** Get KYC SBTs for an address. */
     async getSbts(address) {

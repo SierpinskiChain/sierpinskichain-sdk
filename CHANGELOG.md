@@ -2,6 +2,24 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
+## 1.6.1 - 2026-12-04
+
+### Fixed
+- **`parseSignResult` dropped the v3 PQ binding.** TriWallet's
+  `spc_signMessage` returns `pq: { address, alg, pqPubkey, pqSignature }` for a
+  v3 hybrid account (Ed25519 ‖ ML-DSA-65), but the parser discarded it, so a
+  dApp could not assemble the hybrid caller-auth envelope a v3 address
+  requires (the node rejected the bare Ed25519 half with
+  `Caller principal/signature mismatch`). `TriWalletSignResult` now exposes an
+  optional `pq` (new `TriWalletPqBinding`), and `parseSignResult` preserves it
+  from both the object and JSON-string reply shapes. Additive: v1/v2 results
+  are unchanged.
+
+### Build
+- Regenerated `dist/`, which also picked up the committed `getNames` /
+  `resolveName` client methods from P23-T15 that the checked-in build had
+  missed. No new source change beyond `triwallet.ts`.
+
 ## 1.6.0 - 2026-12-04
 
 ### Changed
