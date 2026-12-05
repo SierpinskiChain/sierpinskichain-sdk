@@ -20,6 +20,7 @@ All notable changes to `@sierpinskichain/sdk` are documented in this file.
 ### Release
 - `prepublishOnly` runs test, typecheck, build and `check:exports` (14
   subpaths).
+- `dist/` is no longer tracked in git; the build regenerates it from `src/`.
 
 ## 1.6.3 - 2026-12-05
 
