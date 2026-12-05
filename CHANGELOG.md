@@ -2,7 +2,7 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
-## Unreleased
+## 1.6.3 - 2026-12-05
 
 ### Fixed
 - **`@sierpinskichain/sdk/wallet-ui` shipped empty.** `src/wallet-ui.ts` and
