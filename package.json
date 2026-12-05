@@ -85,7 +85,8 @@
     "build:types": "tsc -p tsconfig.build.types.json",
     "build:cjs-meta": "mkdir -p dist/cjs && printf '{\"type\":\"commonjs\"}\\n' > dist/cjs/package.json",
     "build": "bun run clean && bun run build:esm && bun run build:cjs && bun run build:types && bun run build:cjs-meta",
-    "prepublishOnly": "bun run test && bun run typecheck && bun run build",
+    "check:exports": "node ./scripts/check-exports.mjs",
+    "prepublishOnly": "bun run test && bun run typecheck && bun run build && bun run check:exports",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

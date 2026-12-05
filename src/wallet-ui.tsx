@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from "react";
-import { HdWallet } from "@sierpinskichain/sdk/wallet";
+"use client";
+
+import { useMemo, useState } from "react";
+import { HdWallet } from "./wallet.js";
 
 export type WalletAccount = { index: number; address: string };
 export type WalletRecord = {

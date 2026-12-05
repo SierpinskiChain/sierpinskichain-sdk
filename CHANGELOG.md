@@ -2,6 +2,28 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
+## Unreleased
+
+### Fixed
+- **`@sierpinskichain/sdk/wallet-ui` shipped empty.** `src/wallet-ui.ts` and
+  `src/wallet-ui.tsx` compiled to the same `dist/*/wallet-ui.js` path, and the
+  `.ts` shim emitted a self-referential re-export, so the subpath resolved to
+  `{}` (the `.tsx` implementation was overwritten). This affected the published
+  1.6.1 and 1.6.2. The shim is removed, the component imports `./wallet.js`
+  relatively (not through the package's own exports map), and the default React
+  import is gone (the `react-jsx` transform does not need it).
+
+### Build
+- Added `bun run check:exports`, which fails if any subpath in the published
+  `exports` map re-exports its own compiled file. `prepublishOnly` now runs it
+  after the build, so an empty entry point cannot ship again.
+
+## 1.6.2 - 2026-12-05
+
+### Changed
+- Version aligned with the node/CLI 1.6.2 release train
+  (`kyc_self_attest`, chain-attested Level 1). No SDK API changes.
+
 ## 1.6.1 - 2026-12-04
 
 ### Fixed
