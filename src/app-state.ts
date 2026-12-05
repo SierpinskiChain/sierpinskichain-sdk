@@ -76,6 +76,17 @@ export interface AppMutationResult {
   height: number;
 }
 
+/** Result of `appFreeze` / `appUnfreeze` / `appRetire`. */
+export interface AppFlagResult {
+  status: string;
+  namespaceId: bigint;
+  /** Present on freeze/unfreeze responses. */
+  frozen?: boolean;
+  /** Present on a retire response. */
+  retired?: boolean;
+  height: number;
+}
+
 /**
  * One wallet-signed op proof, submitted alongside a write (P23-T58).
  * The signature covers the `preimage` returned by {@link AppStateClient.prepare}.
@@ -112,7 +123,14 @@ export interface PreparedBatch {
   ops: PreparedOp[];
 }
 
-export type AppWriteOp = "appCreate" | "appPut" | "appGrant" | "appRevoke";
+export type AppWriteOp =
+  | "appCreate"
+  | "appPut"
+  | "appGrant"
+  | "appRevoke"
+  | "appFreeze"
+  | "appUnfreeze"
+  | "appRetire";
 
 /** Params for {@link AppStateClient.prepare}; mirrors the matching write call. */
 export type PrepareParams =
@@ -148,6 +166,12 @@ export type PrepareParams =
       namespaceId: bigint | number;
       address: string;
       member: string;
+      nonce: number | bigint;
+    }
+  | {
+      op: "appFreeze" | "appUnfreeze" | "appRetire";
+      namespaceId: bigint | number;
+      address: string;
       nonce: number | bigint;
     };
 
@@ -255,6 +279,15 @@ function prepareWireParams(params: PrepareParams): Record<string, unknown> {
         namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
         address: params.address,
         member: params.member,
+        nonce,
+      };
+    case "appFreeze":
+    case "appUnfreeze":
+    case "appRetire":
+      return {
+        op: params.op,
+        namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+        address: params.address,
         nonce,
       };
   }
@@ -567,6 +600,66 @@ export class AppStateClient {
       status: String(raw.status ?? ""),
       namespaceId: asBigInt(raw.namespace_id),
       member: raw.member === undefined ? undefined : String(raw.member),
+      height: asNumber(raw.height),
+    };
+  }
+
+  /**
+   * Owner-only freeze switch. Reads keep working; every write is rejected
+   * until {@link unfreeze}.
+   */
+  freeze(params: {
+    namespaceId: bigint | number;
+    address: string;
+    session?: AppSession;
+    proofs?: StateOpProofInput[];
+  }): Promise<AppFlagResult> {
+    return this.#flag("appFreeze", params);
+  }
+
+  /** Owner-only thaw of a frozen namespace. */
+  unfreeze(params: {
+    namespaceId: bigint | number;
+    address: string;
+    session?: AppSession;
+    proofs?: StateOpProofInput[];
+  }): Promise<AppFlagResult> {
+    return this.#flag("appUnfreeze", params);
+  }
+
+  /**
+   * Owner-only and permanent. The namespace stays readable but can never
+   * accept another mutation.
+   */
+  retire(params: {
+    namespaceId: bigint | number;
+    address: string;
+    session?: AppSession;
+    proofs?: StateOpProofInput[];
+  }): Promise<AppFlagResult> {
+    return this.#flag("appRetire", params);
+  }
+
+  async #flag(
+    op: "appFreeze" | "appUnfreeze" | "appRetire",
+    params: {
+      namespaceId: bigint | number;
+      address: string;
+      session?: AppSession;
+      proofs?: StateOpProofInput[];
+    },
+  ): Promise<AppFlagResult> {
+    const raw = await this.#sdk.rpc<Record<string, unknown>>(op, {
+      namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+      address: params.address,
+      ...sessionParams(params.session),
+      ...proofsParams(params.proofs),
+    });
+    return {
+      status: String(raw.status ?? ""),
+      namespaceId: asBigInt(raw.namespace_id),
+      frozen: raw.frozen === undefined ? undefined : raw.frozen === true,
+      retired: raw.retired === undefined ? undefined : raw.retired === true,
       height: asNumber(raw.height),
     };
   }

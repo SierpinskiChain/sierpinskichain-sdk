@@ -289,6 +289,46 @@ describe("AppStateClient", () => {
     expect(proofs[0]!.nonce).toBe("7");
     expect(proofs[0]!.sig_version).toBe(1);
   });
+
+  test("freeze/unfreeze/retire send the flag ops and parse the response", async () => {
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({ status: "ok", namespace_id: 42, frozen: true, height: 10 }),
+    );
+    const frozen = await client.freeze({ namespaceId: 42n, address: ADDRESS });
+    let body = lastBody(fetchMock);
+    expect(body.method).toBe("appFreeze");
+    expect((body.params as Record<string, unknown>).namespace_id).toBe("42");
+    expect(frozen.frozen).toBe(true);
+    expect(frozen.namespaceId).toBe(42n);
+    expect(frozen.height).toBe(10);
+
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({ status: "ok", namespace_id: 42, frozen: false, height: 11 }),
+    );
+    const thawed = await client.unfreeze({ namespaceId: 42n, address: ADDRESS });
+    body = lastBody(fetchMock);
+    expect(body.method).toBe("appUnfreeze");
+    expect(thawed.frozen).toBe(false);
+
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({ status: "ok", namespace_id: 42, retired: true, height: 12 }),
+    );
+    const retired = await client.retire({ namespaceId: 42n, address: ADDRESS });
+    body = lastBody(fetchMock);
+    expect(body.method).toBe("appRetire");
+    expect(retired.retired).toBe(true);
+  });
+
+  test("prepare for appFreeze sends the flag params", async () => {
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({ op: "appFreeze", principal: 1, count: 1, ops: [] }),
+    );
+    await client.prepare({ op: "appFreeze", namespaceId: 42n, address: ADDRESS, nonce: 9 });
+    const params = lastBody(fetchMock).params as Record<string, unknown>;
+    expect(params.op).toBe("appFreeze");
+    expect(params.namespace_id).toBe("42");
+    expect(params.nonce).toBe("9");
+  });
 });
 
 describe("retrying an app op", () => {
