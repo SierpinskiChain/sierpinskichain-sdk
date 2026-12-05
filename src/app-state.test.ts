@@ -146,6 +146,27 @@ describe("AppStateClient", () => {
     expect(params.caller_session_expiry).toBe("1800000000000");
   });
 
+  test("list forwards include_reserved and decodes key_hex", async () => {
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({
+        namespace_id: 1,
+        total: 2,
+        items: [
+          { key: "note:1", value: "6869", encoding: "hex" },
+          { key_hex: "006b76", value: "0001", encoding: "hex" },
+        ],
+      }),
+    );
+    const res = await client.list({ namespaceId: 1n, address: ADDRESS, includeReserved: true });
+    const params = lastBody(fetchMock).params as Record<string, unknown>;
+    expect(params.include_reserved).toBe(true);
+    expect(res.items[0]!.keyEncoding).toBe("utf8");
+    expect(bytesToHex(res.items[0]!.keyBytes)).toBe(bytesToHex(new TextEncoder().encode("note:1")));
+    expect(res.items[1]!.keyEncoding).toBe("hex");
+    expect(res.items[1]!.key).toBe("006b76");
+    expect(bytesToHex(res.items[1]!.keyBytes)).toBe("006b76");
+  });
+
   test("put sends utf8 values and reuses an op id", async () => {
     fetchMock.mockResolvedValueOnce(
       rpcOk({ status: "ok", namespace_id: 1, key: "k", op_id: "00".repeat(16), chunks: 1, bytes: 2, height: 4 }),

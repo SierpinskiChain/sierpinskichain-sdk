@@ -34,7 +34,11 @@ export interface AppSession {
 }
 
 export interface AppEntry {
+  /** Raw key as returned by the node: a UTF-8 string normally, or hex when `keyEncoding` is `"hex"`. */
   key: string;
+  /** Key bytes. Use these for hashing/roots; `key` may be hex for reserved rows. */
+  keyBytes: Uint8Array;
+  keyEncoding: "utf8" | "hex";
   value: Uint8Array;
   hex: string;
 }
@@ -209,7 +213,13 @@ export class AppStateClient {
       ...sessionParams(params.session),
     });
     const hex = String(raw.value ?? "");
-    return { key: String(raw.key ?? params.key), value: hexToBytes(hex), hex };
+    return {
+      key: params.key,
+      keyBytes: new TextEncoder().encode(params.key),
+      keyEncoding: "utf8",
+      value: hexToBytes(hex),
+      hex,
+    };
   }
 
   async list(params: {
@@ -218,6 +228,8 @@ export class AppStateClient {
     prefix?: string;
     offset?: number;
     limit?: number;
+    /** Include the internal `0x00…` rows (chunk staging, key version). Replicas need them to reproduce the root. */
+    includeReserved?: boolean;
     minHeight?: number;
     session?: AppSession;
   }): Promise<{ total: number; items: AppEntry[] }> {
@@ -227,6 +239,7 @@ export class AppStateClient {
       prefix: params.prefix,
       offset: params.offset,
       limit: params.limit,
+      include_reserved: params.includeReserved,
       min_height: params.minHeight ?? this.#defaultMinHeight,
       ...sessionParams(params.session),
     });
@@ -236,7 +249,14 @@ export class AppStateClient {
       items: items.map((item) => {
         const obj = item as Record<string, unknown>;
         const hex = String(obj.value ?? "");
-        return { key: String(obj.key ?? ""), value: hexToBytes(hex), hex };
+        const keyHex = typeof obj.key_hex === "string" ? obj.key_hex : undefined;
+        return {
+          key: keyHex ?? String(obj.key ?? ""),
+          keyBytes: keyHex !== undefined ? hexToBytes(keyHex) : new TextEncoder().encode(String(obj.key ?? "")),
+          keyEncoding: keyHex !== undefined ? ("hex" as const) : ("utf8" as const),
+          value: hexToBytes(hex),
+          hex,
+        };
       }),
     };
   }
@@ -281,6 +301,29 @@ export class AppStateClient {
       bytes: asNumber(raw.bytes),
       height: asNumber(raw.height),
     };
+  }
+
+  /** Current node height (used by replicas to respect `min_height`). */
+  height(): Promise<number> {
+    return this.#sdk.blockNumber();
+  }
+
+  /**
+   * Wait until the node reports at least `minHeight`. Polls with backoff; the
+   * A5 contract also makes the read itself fail fast if the node regresses.
+   */
+  async waitForHeight(minHeight: number, timeoutMs = 120_000, pollMs = 500): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    let delay = pollMs;
+    while (true) {
+      const current = await this.height();
+      if (current >= minHeight) return;
+      if (Date.now() >= deadline) {
+        throw new Error(`node did not reach height ${minHeight} (last ${current})`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(Math.round(delay * 1.5), 4_000);
+    }
   }
 
   async root(namespaceId: bigint | number): Promise<AppRootResult> {
