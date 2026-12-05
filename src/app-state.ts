@@ -1,0 +1,365 @@
+/**
+ * App Namespace client (`@sierpinskichain/sdk/app-state`).
+ *
+ * Typed surface over the `app*` RPCs plus the S3 grant helpers. Reads accept an
+ * optional wallet session (S6) so an app can list/get without prompting the
+ * wallet on every call; writes always need a per-call signature.
+ */
+import { SierpinskiClient } from "./client.js";
+import type { SierpinskiClientConfig } from "./types.js";
+import {
+  appGrantCommitmentHex,
+  bytesToHex,
+  hexToBytes,
+  openAppGrant,
+  sealAppGrant,
+} from "./app-grant.js";
+import type { AppGrantBinding, AppGrantOpening } from "./app-grant.js";
+
+export interface AppStateClientConfig extends SierpinskiClientConfig {
+  /** Read calls carry this `min_height` unless overridden. */
+  defaultMinHeight?: number;
+}
+
+export type AppRole = "reader" | "writer" | "admin";
+
+/** Wallet-signed read session fields (see `createSessionStatement`). */
+export interface AppSession {
+  pubkeyHex: string;
+  signatureHex: string;
+  expiryMs: number | bigint;
+  nonce: number | bigint;
+  alg?: number;
+  sigVersion?: number;
+}
+
+export interface AppEntry {
+  key: string;
+  value: Uint8Array;
+  hex: string;
+}
+
+export interface AppCreateResult {
+  status: string;
+  namespaceId: bigint;
+  appId: string;
+  schemaVersion: number;
+  height: number;
+}
+
+export interface AppPutResult {
+  status: string;
+  namespaceId: bigint;
+  key: string;
+  opId: string;
+  chunks: number;
+  bytes: number;
+  height: number;
+}
+
+export interface AppRootResult {
+  namespaceId: bigint;
+  rootHex: string;
+  keyVersion: number;
+}
+
+export interface AppMutationResult {
+  status: string;
+  namespaceId: bigint;
+  member?: string;
+  role?: AppRole;
+  keyVersion?: number;
+  height: number;
+}
+
+const CHAIN_ID_SEPARATOR = "|";
+const SESSION_DOMAIN = "spc-caller-session-v1";
+
+/**
+ * The exact statement a wallet signs for read-only access:
+ * `spc-caller-session-v1|chain|address|expiry_ms|nonce`.
+ */
+export function createSessionStatement(
+  chainId: string | number | bigint,
+  address: string,
+  expiryMs: number | bigint,
+  nonce: number | bigint,
+): string {
+  return [SESSION_DOMAIN, String(chainId), address, String(expiryMs), String(nonce)].join(
+    CHAIN_ID_SEPARATOR,
+  );
+}
+
+function toWireInteger(value: bigint | number, field: string): string {
+  if (typeof value === "bigint") {
+    if (value < 0n) throw new Error(`${field} must be non-negative`);
+    return value.toString();
+  }
+  if (!Number.isInteger(value) || value < 0) throw new Error(`${field} must be a non-negative integer`);
+  return String(value);
+}
+
+function sessionParams(session?: AppSession): Record<string, unknown> {
+  if (!session) return {};
+  const out: Record<string, unknown> = {
+    caller_session_pubkey: session.pubkeyHex,
+    caller_session_signature: session.signatureHex,
+    caller_session_expiry: toWireInteger(session.expiryMs, "expiryMs"),
+    caller_session_nonce: toWireInteger(session.nonce, "nonce"),
+  };
+  if (session.alg !== undefined) out.caller_session_alg = session.alg;
+  if (session.sigVersion !== undefined) out.caller_session_sig_version = session.sigVersion;
+  return out;
+}
+
+function asBigInt(value: unknown): bigint {
+  if (typeof value === "bigint") return value;
+  if (typeof value === "number") return BigInt(Math.trunc(value));
+  if (typeof value === "string" && value.length > 0) {
+    try {
+      return BigInt(value);
+    } catch {
+      return 0n;
+    }
+  }
+  return 0n;
+}
+
+function asNumber(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.trunc(value);
+  if (typeof value === "string") {
+    const n = Number.parseInt(value, 10);
+    if (!Number.isNaN(n)) return n;
+  }
+  return 0;
+}
+
+/** A fresh 16-byte `op_id`; reuse it across retries. */
+export function newOpId(): Uint8Array {
+  const out = new Uint8Array(16);
+  crypto.getRandomValues(out);
+  return out;
+}
+
+/**
+ * Submit with retries, re-running the *same* closure so the caller's `opId`
+ * (built once, outside the closure) is reused and the server dedupes the retry.
+ */
+export async function submitWithRetry<T>(
+  submit: () => Promise<T>,
+  attempts = 3,
+  delayMs = 250,
+): Promise<T> {
+  let lastError: unknown;
+  for (let i = 0; i < Math.max(1, attempts); i += 1) {
+    try {
+      return await submit();
+    } catch (err) {
+      lastError = err;
+      if (i + 1 < attempts && delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  throw lastError;
+}
+
+export class AppStateClient {
+  readonly #sdk: SierpinskiClient;
+  readonly #defaultMinHeight?: number;
+
+  constructor(config: AppStateClientConfig) {
+    this.#sdk = new SierpinskiClient(config);
+    this.#defaultMinHeight = config.defaultMinHeight;
+  }
+
+  createApp(params: {
+    appId: string;
+    address: string;
+    schemaVersion?: number;
+    session?: AppSession;
+  }): Promise<AppCreateResult> {
+    const raw = this.#sdk.rpc<Record<string, unknown>>("appCreate", {
+      app_id: params.appId,
+      address: params.address,
+      schema_version: params.schemaVersion ?? 1,
+      ...sessionParams(params.session),
+    });
+    return raw.then((r) => ({
+      status: String(r.status ?? ""),
+      namespaceId: asBigInt(r.namespace_id),
+      appId: String(r.app_id ?? params.appId),
+      schemaVersion: asNumber(r.schema_version),
+      height: asNumber(r.height),
+    }));
+  }
+
+  async get(params: {
+    namespaceId: bigint | number;
+    key: string;
+    address: string;
+    minHeight?: number;
+    session?: AppSession;
+  }): Promise<AppEntry> {
+    const raw = await this.#sdk.rpc<Record<string, unknown>>("appGet", {
+      namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+      key: params.key,
+      address: params.address,
+      min_height: params.minHeight ?? this.#defaultMinHeight,
+      ...sessionParams(params.session),
+    });
+    const hex = String(raw.value ?? "");
+    return { key: String(raw.key ?? params.key), value: hexToBytes(hex), hex };
+  }
+
+  async list(params: {
+    namespaceId: bigint | number;
+    address: string;
+    prefix?: string;
+    offset?: number;
+    limit?: number;
+    minHeight?: number;
+    session?: AppSession;
+  }): Promise<{ total: number; items: AppEntry[] }> {
+    const raw = await this.#sdk.rpc<Record<string, unknown>>("appList", {
+      namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+      address: params.address,
+      prefix: params.prefix,
+      offset: params.offset,
+      limit: params.limit,
+      min_height: params.minHeight ?? this.#defaultMinHeight,
+      ...sessionParams(params.session),
+    });
+    const items = Array.isArray(raw.items) ? raw.items : [];
+    return {
+      total: asNumber(raw.total),
+      items: items.map((item) => {
+        const obj = item as Record<string, unknown>;
+        const hex = String(obj.value ?? "");
+        return { key: String(obj.key ?? ""), value: hexToBytes(hex), hex };
+      }),
+    };
+  }
+
+  async put(params: {
+    namespaceId: bigint | number;
+    key: string;
+    address: string;
+    value: Uint8Array | string;
+    /** For a string value: "utf8" (default) or "hex" (already encoded). */
+    encoding?: "utf8" | "hex";
+    opId?: Uint8Array;
+    session?: AppSession;
+  }): Promise<AppPutResult> {
+    const encoded =
+      typeof params.value === "string"
+        ? params.encoding === "hex"
+          ? { value: params.value, encoding: "hex" }
+          : { value: params.value, encoding: "utf8" }
+        : { value: bytesToHex(params.value), encoding: "hex" };
+
+    const opId =
+      params.opId !== undefined
+        ? bytesToHex(params.opId)
+        : undefined;
+
+    const raw = await this.#sdk.rpc<Record<string, unknown>>("appPut", {
+      namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+      key: params.key,
+      address: params.address,
+      value: encoded.value,
+      encoding: encoded.encoding,
+      op_id: opId,
+      ...sessionParams(params.session),
+    });
+    return {
+      status: String(raw.status ?? ""),
+      namespaceId: asBigInt(raw.namespace_id),
+      key: String(raw.key ?? params.key),
+      opId: String(raw.op_id ?? ""),
+      chunks: asNumber(raw.chunks),
+      bytes: asNumber(raw.bytes),
+      height: asNumber(raw.height),
+    };
+  }
+
+  async root(namespaceId: bigint | number): Promise<AppRootResult> {
+    const raw = await this.#sdk.rpc<Record<string, unknown>>("appRoot", {
+      namespace_id: toWireInteger(namespaceId, "namespaceId"),
+    });
+    return {
+      namespaceId: asBigInt(raw.namespace_id),
+      rootHex: String(raw.root ?? ""),
+      keyVersion: asNumber(raw.key_version),
+    };
+  }
+
+  async grant(params: {
+    namespaceId: bigint | number;
+    address: string;
+    member: string;
+    role: AppRole;
+    keyVersion?: number;
+    /** 32-byte commitment hex from {@link appGrantCommitmentHex}. */
+    commitment?: string;
+    session?: AppSession;
+  }): Promise<AppMutationResult> {
+    const raw = await this.#sdk.rpc<Record<string, unknown>>("appGrant", {
+      namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+      address: params.address,
+      member: params.member,
+      role: params.role,
+      key_version: params.keyVersion ?? 1,
+      commitment: params.commitment,
+      ...sessionParams(params.session),
+    });
+    return {
+      status: String(raw.status ?? ""),
+      namespaceId: asBigInt(raw.namespace_id),
+      member: raw.member === undefined ? undefined : String(raw.member),
+      role: raw.role === undefined ? undefined : (String(raw.role) as AppRole),
+      keyVersion: raw.key_version === undefined ? undefined : asNumber(raw.key_version),
+      height: asNumber(raw.height),
+    };
+  }
+
+  async revoke(params: {
+    namespaceId: bigint | number;
+    address: string;
+    member: string;
+    session?: AppSession;
+  }): Promise<AppMutationResult> {
+    const raw = await this.#sdk.rpc<Record<string, unknown>>("appRevoke", {
+      namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+      address: params.address,
+      member: params.member,
+      ...sessionParams(params.session),
+    });
+    return {
+      status: String(raw.status ?? ""),
+      namespaceId: asBigInt(raw.namespace_id),
+      member: raw.member === undefined ? undefined : String(raw.member),
+      height: asNumber(raw.height),
+    };
+  }
+
+  /** Seal an app key for a member and return `{ envelope, commitment }`. */
+  sealGrant(
+    appKey: Uint8Array,
+    recipientKemPublicKey: Uint8Array,
+    binding: AppGrantBinding,
+  ): Promise<{ envelope: Uint8Array; commitment: string }> {
+    return sealAppGrant(appKey, recipientKemPublicKey, binding).then((envelope) => ({
+      envelope,
+      commitment: appGrantCommitmentHex(envelope),
+    }));
+  }
+
+  /** Open a grant envelope with the member's ML-KEM-768 secret key. */
+  openGrant(recipientSecretKey: Uint8Array, envelope: Uint8Array): Promise<AppGrantOpening> {
+    return openAppGrant(recipientSecretKey, envelope);
+  }
+}
+
+export { appGrantCommitmentHex, bytesToHex, hexToBytes, sealAppGrant, openAppGrant };
+export type { AppGrantBinding, AppGrantOpening };

@@ -347,3 +347,31 @@ export {
   base64ToBytes,
 } from "./kem-wrap.js";
 export type { KemKeyPair } from "./kem-wrap.js";
+
+export {
+  AppStateClient,
+  createSessionStatement,
+  newOpId,
+  submitWithRetry,
+} from "./app-state.js";
+export type {
+  AppStateClientConfig,
+  AppRole,
+  AppSession,
+  AppEntry,
+  AppCreateResult,
+  AppPutResult,
+  AppRootResult,
+  AppMutationResult,
+} from "./app-state.js";
+export {
+  APP_KEY_LEN,
+  GRANT_PLAINTEXT_LEN,
+  GRANT_ENVELOPE_LEN,
+  GRANT_COMMITMENT_DOMAIN,
+  sealAppGrant,
+  openAppGrant,
+  appGrantCommitment,
+  appGrantCommitmentHex,
+} from "./app-grant.js";
+export type { AppGrantBinding, AppGrantOpening } from "./app-grant.js";

@@ -57,6 +57,11 @@
       "import": "./dist/esm/kyc.js",
       "require": "./dist/cjs/kyc.js"
     },
+    "./app-state": {
+      "types": "./dist/types/app-state.d.ts",
+      "import": "./dist/esm/app-state.js",
+      "require": "./dist/cjs/app-state.js"
+    },
     "./mpc": {
       "types": "./dist/types/mpc.d.ts",
       "import": "./dist/esm/mpc.js",
