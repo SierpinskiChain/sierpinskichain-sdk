@@ -213,6 +213,82 @@ describe("AppStateClient", () => {
     expect(res.rootHex).toBe("ab".repeat(32));
     expect(res.keyVersion).toBe(4);
   });
+
+  test("prepare returns one preimage per emitted op", async () => {
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({
+        op: "appPut",
+        principal: "18010581237294075282",
+        count: 2,
+        ops: [
+          {
+            index: 0,
+            op_type: 16,
+            op_hash: "aa".repeat(32),
+            nonce: 7,
+            preimage: `spc-state-op-v1|0|16|${"aa".repeat(32)}|18010581237294075282|7`,
+          },
+          {
+            index: 1,
+            op_type: 16,
+            op_hash: "bb".repeat(32),
+            nonce: 8,
+            preimage: `spc-state-op-v1|0|16|${"bb".repeat(32)}|18010581237294075282|8`,
+          },
+        ],
+      }),
+    );
+    const prepared = await client.prepare({
+      op: "appPut",
+      namespaceId: 9n,
+      key: "blob",
+      address: ADDRESS,
+      value: new Uint8Array(300).fill(0x42),
+      nonce: 7,
+    });
+    const body = lastBody(fetchMock);
+    expect(body.method).toBe("appPrepare");
+    const params = body.params as Record<string, unknown>;
+    expect(params.op).toBe("appPut");
+    expect(params.namespace_id).toBe("9");
+    expect(params.value).toBe("42".repeat(300));
+    expect(params.encoding).toBe("hex");
+    expect(params.nonce).toBe("7");
+    expect(prepared.count).toBe(2);
+    expect(prepared.principal).toBe(18010581237294075282n);
+    expect(prepared.ops[1]).toMatchObject({ index: 1, opType: 16, nonce: 8n });
+  });
+
+  test("prepare for appCreate sends the app id the server hashes", async () => {
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({ op: "appCreate", principal: 1, count: 1, ops: [] }),
+    );
+    await client.prepare({ op: "appCreate", appId: "notes", address: ADDRESS, nonce: 1 });
+    const params = lastBody(fetchMock).params as Record<string, unknown>;
+    expect(params.app_id).toBe("notes");
+    expect(params.schema_version).toBe(1);
+    expect(params.nonce).toBe("1");
+  });
+
+  test("put forwards signed proofs with sig_version", async () => {
+    fetchMock.mockResolvedValueOnce(
+      rpcOk({ status: "ok", namespace_id: 1, key: "k", op_id: "00".repeat(16), chunks: 1, bytes: 2, height: 4 }),
+    );
+    await client.put({
+      namespaceId: 1n,
+      key: "k",
+      address: ADDRESS,
+      value: "hi",
+      proofs: [{ pubkey: "aa".repeat(32), signature: "bb".repeat(64), nonce: 7n, sigVersion: 1 }],
+    });
+    const params = lastBody(fetchMock).params as Record<string, unknown>;
+    const proofs = params.proofs as Record<string, unknown>[];
+    expect(proofs).toHaveLength(1);
+    expect(proofs[0]!.pubkey).toBe("aa".repeat(32));
+    expect(proofs[0]!.signature).toBe("bb".repeat(64));
+    expect(proofs[0]!.nonce).toBe("7");
+    expect(proofs[0]!.sig_version).toBe(1);
+  });
 });
 
 describe("retrying an app op", () => {

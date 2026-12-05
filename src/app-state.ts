@@ -76,6 +76,81 @@ export interface AppMutationResult {
   height: number;
 }
 
+/**
+ * One wallet-signed op proof, submitted alongside a write (P23-T58).
+ * The signature covers the `preimage` returned by {@link AppStateClient.prepare}.
+ */
+export interface StateOpProofInput {
+  /** Public key hex (Ed25519 32 bytes, or ML-DSA-87 depending on `alg`). */
+  pubkey: string;
+  /** Signature hex over the prepared preimage. */
+  signature: string;
+  /** The `nonce` from the matching prepared op. */
+  nonce: number | bigint;
+  /** 1 = Ed25519, 2 = ML-DSA-87. Omitted lets the node infer from key size. */
+  alg?: number;
+  sigVersion?: number;
+}
+
+/** One wire op the node will emit, with the exact bytes a wallet must sign. */
+export interface PreparedOp {
+  index: number;
+  opType: number;
+  /** BLAKE3 of the wire op bytes, hex. */
+  opHash: string;
+  nonce: bigint;
+  /** Sign this string; put the signature in a {@link StateOpProofInput}. */
+  preimage: string;
+}
+
+export interface PreparedBatch {
+  op: AppWriteOp;
+  /** Principal derived from the write `address`. */
+  principal: bigint;
+  /** Number of wire ops (one per chunk for large `appPut` values). */
+  count: number;
+  ops: PreparedOp[];
+}
+
+export type AppWriteOp = "appCreate" | "appPut" | "appGrant" | "appRevoke";
+
+/** Params for {@link AppStateClient.prepare}; mirrors the matching write call. */
+export type PrepareParams =
+  | {
+      op: "appPut";
+      namespaceId: bigint | number;
+      key: string;
+      address: string;
+      value: Uint8Array | string;
+      encoding?: "utf8" | "hex";
+      opId?: Uint8Array;
+      nonce: number | bigint;
+    }
+  | {
+      op: "appCreate";
+      appId: string;
+      address: string;
+      schemaVersion?: number;
+      nonce: number | bigint;
+    }
+  | {
+      op: "appGrant";
+      namespaceId: bigint | number;
+      address: string;
+      member: string;
+      role: AppRole;
+      keyVersion?: number;
+      commitment?: string;
+      nonce: number | bigint;
+    }
+  | {
+      op: "appRevoke";
+      namespaceId: bigint | number;
+      address: string;
+      member: string;
+      nonce: number | bigint;
+    };
+
 const CHAIN_ID_SEPARATOR = "|";
 const SESSION_DOMAIN = "spc-caller-session-v1";
 
@@ -138,11 +213,83 @@ function asNumber(value: unknown): number {
   return 0;
 }
 
+/** Map camelCase prepare params to the wire shape `buildAppBatch` reads. */
+function prepareWireParams(params: PrepareParams): Record<string, unknown> {
+  const nonce = toWireInteger(params.nonce, "nonce");
+  switch (params.op) {
+    case "appCreate":
+      return {
+        op: params.op,
+        app_id: params.appId,
+        address: params.address,
+        schema_version: params.schemaVersion ?? 1,
+        nonce,
+      };
+    case "appPut": {
+      const encoded = encodePutValue(params.value, params.encoding);
+      return {
+        op: params.op,
+        namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+        key: params.key,
+        address: params.address,
+        value: encoded.value,
+        encoding: encoded.encoding,
+        ...(params.opId !== undefined ? { op_id: bytesToHex(params.opId) } : {}),
+        nonce,
+      };
+    }
+    case "appGrant":
+      return {
+        op: params.op,
+        namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+        address: params.address,
+        member: params.member,
+        role: params.role,
+        key_version: params.keyVersion ?? 1,
+        commitment: params.commitment,
+        nonce,
+      };
+    case "appRevoke":
+      return {
+        op: params.op,
+        namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
+        address: params.address,
+        member: params.member,
+        nonce,
+      };
+  }
+}
+
 /** A fresh 16-byte `op_id`; reuse it across retries. */
 export function newOpId(): Uint8Array {
   const out = new Uint8Array(16);
   crypto.getRandomValues(out);
   return out;
+}
+
+/** Normalise a put payload to the wire `{ value, encoding }` pair. */
+function encodePutValue(
+  value: Uint8Array | string,
+  encoding?: "utf8" | "hex",
+): { value: string; encoding: "utf8" | "hex" } {
+  if (typeof value === "string") {
+    return encoding === "hex" ? { value, encoding: "hex" } : { value, encoding: "utf8" };
+  }
+  return { value: bytesToHex(value), encoding: "hex" };
+}
+
+/** Map signed proofs to the wire shape the node verifies (`sig_version` snake_case). */
+function proofsParams(proofs?: StateOpProofInput[]): Record<string, unknown> {
+  if (!proofs || proofs.length === 0) return {};
+  return {
+    proofs: proofs.map((p) => ({
+      pubkey: p.pubkey,
+      signature: p.signature,
+      nonce: toWireInteger(p.nonce, "nonce"),
+      ...(p.alg !== undefined ? { alg: p.alg } : {}),
+      ...(p.sigVersion !== undefined ? { sig_version: p.sigVersion } : {}),
+    })),
+  };
 }
 
 /**
@@ -177,17 +324,45 @@ export class AppStateClient {
     this.#defaultMinHeight = config.defaultMinHeight;
   }
 
+  /**
+   * Build the exact wire ops for a write and return the preimage a wallet signs
+   * for each one (P23-T58). The same `op` and params must be passed to the write
+   * call together with the resulting {@link StateOpProofInput}s.
+   */
+  async prepare(params: PrepareParams): Promise<PreparedBatch> {
+    const raw = await this.#sdk.rpc<Record<string, unknown>>("appPrepare", prepareWireParams(params));
+    const items = Array.isArray(raw.ops) ? raw.ops : [];
+    return {
+      op: String(raw.op ?? params.op) as AppWriteOp,
+      principal: asBigInt(raw.principal),
+      count: asNumber(raw.count),
+      ops: items.map((item, i) => {
+        const obj = item as Record<string, unknown>;
+        return {
+          index: obj.index === undefined ? i : asNumber(obj.index),
+          opType: asNumber(obj.op_type),
+          opHash: String(obj.op_hash ?? ""),
+          nonce: asBigInt(obj.nonce),
+          preimage: String(obj.preimage ?? ""),
+        };
+      }),
+    };
+  }
+
   createApp(params: {
     appId: string;
     address: string;
     schemaVersion?: number;
     session?: AppSession;
+    /** Signed op proofs from {@link prepare}; required for wallet-authenticated writes. */
+    proofs?: StateOpProofInput[];
   }): Promise<AppCreateResult> {
     const raw = this.#sdk.rpc<Record<string, unknown>>("appCreate", {
       app_id: params.appId,
       address: params.address,
       schema_version: params.schemaVersion ?? 1,
       ...sessionParams(params.session),
+      ...proofsParams(params.proofs),
     });
     return raw.then((r) => ({
       status: String(r.status ?? ""),
@@ -270,13 +445,10 @@ export class AppStateClient {
     encoding?: "utf8" | "hex";
     opId?: Uint8Array;
     session?: AppSession;
+    /** One proof per emitted op (chunked puts emit several). */
+    proofs?: StateOpProofInput[];
   }): Promise<AppPutResult> {
-    const encoded =
-      typeof params.value === "string"
-        ? params.encoding === "hex"
-          ? { value: params.value, encoding: "hex" }
-          : { value: params.value, encoding: "utf8" }
-        : { value: bytesToHex(params.value), encoding: "hex" };
+    const encoded = encodePutValue(params.value, params.encoding);
 
     const opId =
       params.opId !== undefined
@@ -291,6 +463,7 @@ export class AppStateClient {
       encoding: encoded.encoding,
       op_id: opId,
       ...sessionParams(params.session),
+      ...proofsParams(params.proofs),
     });
     return {
       status: String(raw.status ?? ""),
@@ -354,6 +527,7 @@ export class AppStateClient {
     /** 32-byte commitment hex from {@link appGrantCommitmentHex}. */
     commitment?: string;
     session?: AppSession;
+    proofs?: StateOpProofInput[];
   }): Promise<AppMutationResult> {
     const raw = await this.#sdk.rpc<Record<string, unknown>>("appGrant", {
       namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
@@ -363,6 +537,7 @@ export class AppStateClient {
       key_version: params.keyVersion ?? 1,
       commitment: params.commitment,
       ...sessionParams(params.session),
+      ...proofsParams(params.proofs),
     });
     return {
       status: String(raw.status ?? ""),
@@ -379,12 +554,14 @@ export class AppStateClient {
     address: string;
     member: string;
     session?: AppSession;
+    proofs?: StateOpProofInput[];
   }): Promise<AppMutationResult> {
     const raw = await this.#sdk.rpc<Record<string, unknown>>("appRevoke", {
       namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
       address: params.address,
       member: params.member,
       ...sessionParams(params.session),
+      ...proofsParams(params.proofs),
     });
     return {
       status: String(raw.status ?? ""),
