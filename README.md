@@ -41,6 +41,7 @@ import { StorageClient } from "@sierpinskichain/sdk/storage";
 import { AiClient } from "@sierpinskichain/sdk/ai";
 import { WalletPanel } from "@sierpinskichain/sdk/wallet-ui";
 import { MpcClient, createMpcSigner } from "@sierpinskichain/sdk/mpc";
+import { AppStateClient } from "@sierpinskichain/sdk/app-state";
 ```
 
 ## MPC (threshold signing)
@@ -118,6 +119,51 @@ Available helpers:
 - `redirectRequest(method, params, walletUrl?, returnUri?)` — generic redirect for any `DappMethod`.
 - `consumeWalletRedirect()` — read and clear the `spc_response` result from the URL.
 - `parseSignResult(raw)` — normalize TriWallet's sign response (it returns a JSON-encoded string; this handles both string and object shapes). For a v3 account it also returns `pq`, the ML-DSA half of the same signature: concatenate `pubkey ‖ pq.pqPubkey` and `signature ‖ pq.pqSignature` to build the hybrid caller-auth envelope.
+
+## App Namespace (`app-state`)
+
+`AppStateClient` is the tenant data plane: an owner creates a namespace, grants
+roles, writes key/value ops through consensus, and reads with a short-lived
+wallet session. Writes carry a caller signature; `prepare()` returns the exact
+preimage per emitted op, and `proofs` binds the gossip payload to that signature.
+
+```ts
+import { AppStateClient, createSessionStatement } from "@sierpinskichain/sdk/app-state";
+
+const app = new AppStateClient({ nodeUrl, authToken });
+const { namespaceId } = await app.createApp({ appId: "notes", address });
+
+// Reads: sign one session statement, reuse it until expiry.
+const statement = createSessionStatement(chainId, address, expiryMs, nonce);
+const session = { pubkeyHex, signatureHex: await wallet.sign(statement), expiryMs, nonce };
+const page = await app.list({ namespaceId, address, prefix: "note:", session });
+
+// Writes: sign the exact preimage the node will commit.
+const prepared = await app.prepare({
+  op: "appPut", namespaceId, key: "note:1", address, value: "hello", nonce: 1,
+});
+const proofs = await Promise.all(
+  prepared.ops.map(async (op) => ({
+    pubkey: pubkeyHex,
+    signature: await wallet.sign(op.preimage),
+    nonce: op.nonce,
+  })),
+);
+await app.put({ namespaceId, key: "note:1", address, value: "hello", proofs });
+```
+
+Lifecycle (owner only):
+
+```ts
+await app.freeze({ namespaceId, address });   // reads stay, writes rejected
+await app.unfreeze({ namespaceId, address });
+await app.retire({ namespaceId, address });   // permanent
+```
+
+Methods: `createApp`, `get`, `list`, `put`, `grant`, `revoke`, `root`,
+`prepare`, `freeze`, `unfreeze`, `retire`, `height`, `waitForHeight`,
+`subscribeBlocks`, `sealGrant`, `openGrant`. Sessions are accepted on reads
+only; writes use the caller signature and may carry one proof per op.
 
 ## Release Channels
 

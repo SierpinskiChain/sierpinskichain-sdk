@@ -611,7 +611,6 @@ export class AppStateClient {
   freeze(params: {
     namespaceId: bigint | number;
     address: string;
-    session?: AppSession;
     proofs?: StateOpProofInput[];
   }): Promise<AppFlagResult> {
     return this.#flag("appFreeze", params);
@@ -621,7 +620,6 @@ export class AppStateClient {
   unfreeze(params: {
     namespaceId: bigint | number;
     address: string;
-    session?: AppSession;
     proofs?: StateOpProofInput[];
   }): Promise<AppFlagResult> {
     return this.#flag("appUnfreeze", params);
@@ -634,7 +632,6 @@ export class AppStateClient {
   retire(params: {
     namespaceId: bigint | number;
     address: string;
-    session?: AppSession;
     proofs?: StateOpProofInput[];
   }): Promise<AppFlagResult> {
     return this.#flag("appRetire", params);
@@ -645,14 +642,12 @@ export class AppStateClient {
     params: {
       namespaceId: bigint | number;
       address: string;
-      session?: AppSession;
       proofs?: StateOpProofInput[];
     },
   ): Promise<AppFlagResult> {
     const raw = await this.#sdk.rpc<Record<string, unknown>>(op, {
       namespace_id: toWireInteger(params.namespaceId, "namespaceId"),
       address: params.address,
-      ...sessionParams(params.session),
       ...proofsParams(params.proofs),
     });
     return {
