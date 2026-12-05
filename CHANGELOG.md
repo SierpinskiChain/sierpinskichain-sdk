@@ -2,6 +2,25 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
+## 1.6.4 - 2026-12-06
+
+### Added
+- **App Namespace client**: `AppStateClient.prepare()` returns the exact
+  preimage per emitted op (`spc-state-op-v1|…`), and `createApp`, `put`,
+  `grant`, `revoke`, `freeze`, `unfreeze`, `retire` accept `proofs` so gossip
+  peers verify the caller and payload.
+- `freeze`/`unfreeze`/`retire` (owner-only) and `AppFlagResult`.
+- `StateOpProofInput`, `PreparedBatch`, `PreparedOp`, `PrepareParams` types.
+- README section and `examples/app-state.ts`.
+
+### Changed
+- The flag write helpers do not accept a read session; the node rejects
+  sessions on writes.
+
+### Release
+- `prepublishOnly` runs test, typecheck, build and `check:exports` (14
+  subpaths).
+
 ## 1.6.3 - 2026-12-05
 
 ### Fixed
