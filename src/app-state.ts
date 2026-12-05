@@ -309,6 +309,14 @@ export class AppStateClient {
   }
 
   /**
+   * Subscribe to committed-block events. Useful as a replica sync trigger; the
+   * block payload is only a wake-up signal.
+   */
+  subscribeBlocks(handler: (event: unknown) => void): () => void {
+    return this.#sdk.subscribe("blocks", handler as (event: unknown) => void);
+  }
+
+  /**
    * Wait until the node reports at least `minHeight`. Polls with backoff; the
    * A5 contract also makes the read itself fail fast if the node regresses.
    */
