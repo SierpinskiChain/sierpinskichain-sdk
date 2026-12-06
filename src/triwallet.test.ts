@@ -258,6 +258,28 @@ describe("TriWallet v1→v2 migration compatibility", () => {
     expect(addressAliasMap(result)).toEqual({ [V1]: V2 });
   });
 
+  test("preserves the v3 PQ binding from a connect result", () => {
+    const result = normalizeConnectResult({
+      accounts: [V2],
+      signature: "0xsig",
+      pubkey: "0xabc",
+      pq: {
+        address: V2,
+        alg: 4,
+        pqPubkey: "0xpqpk",
+        pqSignature: "0xpqsig",
+        ignored: "drop me",
+      },
+    });
+
+    expect(result.pq).toEqual({
+      address: V2,
+      alg: 4,
+      pqPubkey: "0xpqpk",
+      pqSignature: "0xpqsig",
+    });
+  });
+
   test("derives the alias map from per-account detail when no map is sent", () => {
     const result = normalizeConnectResult({
       accounts: [V2],

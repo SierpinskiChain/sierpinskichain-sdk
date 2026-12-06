@@ -61,11 +61,11 @@ export function TriWalletProvider({ children }: TriWalletProviderProps) {
   const [accountKind, setAccountKind] = useState<AccountKind | "unknown">("unknown");
   const [stepUpPending, setStepUpPending] = useState(false);
 
-  const connect = useCallback(async (walletUrl?: string) => {
+  const connect = useCallback(async (walletUrl?: string, challenge?: string) => {
     setIsConnecting(true);
     setError(null);
     try {
-      const result = await connectTriWallet(walletUrl);
+      const result = await connectTriWallet(walletUrl, challenge);
       setAccounts(result.accounts);
       return result;
     } catch (err) {
@@ -119,11 +119,11 @@ export function useTriWallet(): TriWalletState {
   const [accountKind, setAccountKind] = useState<AccountKind | "unknown">("unknown");
   const [stepUpPending, setStepUpPending] = useState(false);
 
-  const connect = useCallback(async (walletUrl?: string) => {
+  const connect = useCallback(async (walletUrl?: string, challenge?: string) => {
     setIsConnecting(true);
     setError(null);
     try {
-      const result = await connectTriWallet(walletUrl);
+      const result = await connectTriWallet(walletUrl, challenge);
       setAccounts(result.accounts);
       return result;
     } catch (err) {

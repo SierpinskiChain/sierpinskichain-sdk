@@ -176,6 +176,19 @@ export interface TriWalletConnectResult {
   /** Present when the connect request included a challenge. */
   signature?: string;
   pubkey?: string;
+  /** Present for a v3 account: ML-DSA binding over the same challenge. */
+  pq?: TriWalletPqBinding;
+}
+
+export interface TriWalletPqBinding {
+  /** v3 address the binding is for (`.sp`). */
+  address?: string;
+  /** Address-registry algorithm id (4 = Ed25519 ‖ ML-DSA-65). */
+  alg?: number;
+  /** ML-DSA public key, hex. */
+  pqPubkey?: string;
+  /** ML-DSA signature over the challenge, hex. */
+  pqSignature?: string;
 }
 
 export interface TriWalletAccount {
@@ -255,7 +268,19 @@ export function normalizeConnectResult(raw: unknown): TriWalletConnectResult {
     migratedFrom,
     signature: isString(obj.signature) ? obj.signature : undefined,
     pubkey: isString(obj.pubkey) ? obj.pubkey : undefined,
+    pq: normalizePqBinding(obj.pq),
   };
+}
+
+function normalizePqBinding(raw: unknown): TriWalletPqBinding | undefined {
+  const obj = asObject(raw);
+  if (!obj) return undefined;
+  const binding: TriWalletPqBinding = {};
+  if (isString(obj.address)) binding.address = obj.address;
+  if (typeof obj.alg === "number" && Number.isInteger(obj.alg)) binding.alg = obj.alg;
+  if (isString(obj.pqPubkey)) binding.pqPubkey = obj.pqPubkey;
+  if (isString(obj.pqSignature)) binding.pqSignature = obj.pqSignature;
+  return Object.keys(binding).length > 0 ? binding : undefined;
 }
 
 /**
