@@ -10,22 +10,22 @@ export class KvStore {
     public readonly address: string,
   ) {}
 
-  /** Write a key-value pair to contract state */
+  /** Write a key-value pair to contract state. Returns 1 when accepted. */
   async setKey(key: string, value: string): Promise<number> {
-    const result = await this.client.rpc<{ result?: number }>(
+    const result = await this.client.rpc<{ accepted?: boolean }>(
       "callContract",
-      { contract: this.address, action: "setKey", args: `${key}|${value}` },
+      { contract_address: this.address, key, value },
     );
-    return result.result ?? 0;
+    return result.accepted ? 1 : 0;
   }
 
-  /** Read a key from contract state — returns null if not found */
+  /** Read a key from contract state — returns null if not found. */
   async getKey(key: string): Promise<string | null> {
-    const result = await this.client.rpc<{ output?: string }>(
+    const result = await this.client.rpc<{ found?: boolean; value?: string }>(
       "queryContract",
-      { contract: this.address, action: "readState", args: key },
+      { contract_address: this.address, key },
     );
-    return result.output ?? null;
+    return result.found ? (result.value ?? null) : null;
   }
 
   /** Increment a counter in contract state */
