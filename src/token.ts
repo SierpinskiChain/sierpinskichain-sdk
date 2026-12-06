@@ -18,22 +18,35 @@ export class TokenClient {
     public readonly address: string, // .sp contract address
   ) {}
 
-  /** Call a contract function by name with pipe-delimited args */
+  /** Read a contract state key (unauthenticated). */
+  private async query(key: string): Promise<string | null> {
+    const result = await this.client.rpc<{ found?: boolean; value?: string }>(
+      "queryContract",
+      { contract_address: this.address, key },
+    );
+    return result.found ? (result.value ?? null) : null;
+  }
+
+  /**
+   * Invoke a WASM contract export via `callContract`. The node's WASM path is
+   * selected by `method` (not `action`) and returns the export's output in
+   * `result`. Mutations still require the node's signed-caller envelope; reads
+   * should use {@link query} instead.
+   */
   private async call(fn: string, args: string): Promise<number> {
     const result = await this.client.rpc<{
-      result?: number;
-      accepted?: boolean;
+      result?: string | number;
       output?: string;
+      accepted?: boolean;
     }>("callContract", {
-      contract: this.address,
-      action: fn,
+      contract_address: this.address,
+      method: fn,
       args,
     });
-    if (result.output != null) {
-      // View functions write output to the WASM output buffer
-      return parseInt(result.output, 10) || 0;
-    }
-    return result.result ?? 0;
+    if (typeof result.result === "number") return result.result;
+    if (typeof result.result === "string") return parseInt(result.result, 10) || 0;
+    if (result.output != null) return parseInt(result.output, 10) || 0;
+    return 0;
   }
 
   /** Initialize the token contract (admin only, call once) */
@@ -41,22 +54,14 @@ export class TokenClient {
     return this.call("init", rootAddress);
   }
 
-  /** Get balance of an address */
+  /** Get balance of an address (reads the contract's `bal:{addr}` key). */
   async balanceOf(address: string): Promise<bigint> {
-    const result = await this.client.rpc<{ output?: string }>(
-      "callContract",
-      { contract: this.address, action: "balanceOf", args: address },
-    );
-    return BigInt(result.output ?? "0");
+    return BigInt((await this.query(`bal:${address}`)) ?? "0");
   }
 
-  /** Get total supply */
+  /** Get total supply (reads the contract's `total_supply` key). */
   async totalSupply(): Promise<bigint> {
-    const result = await this.client.rpc<{ output?: string }>(
-      "callContract",
-      { contract: this.address, action: "totalSupply" },
-    );
-    return BigInt(result.output ?? "0");
+    return BigInt((await this.query("total_supply")) ?? "0");
   }
 
   /** Transfer tokens */
@@ -108,18 +113,21 @@ export class TokenClient {
     return this.call("unfreeze", address);
   }
 
-  /** Get token info (name, symbol, decimals) */
+  /** Get token info (name, symbol, decimals) from the contract's KV state. */
   async getInfo(): Promise<TokenInfo> {
-    const ts = await this.totalSupply();
-
-    // Note: name/symbol/decimals are set during init and not queryable via
-    // standard SRC-20 view functions. They are stored in the contract state.
+    const [name, symbol, decimalsRaw, supply] = await Promise.all([
+      this.query("name"),
+      this.query("symbol"),
+      this.query("decimals"),
+      this.query("total_supply"),
+    ]);
+    const parsed = decimalsRaw != null ? parseInt(decimalsRaw, 10) : 6;
     return {
       address: this.address,
-      name: "SRC-20 Token",
-      symbol: "TOKEN",
-      decimals: 6,
-      totalSupply: ts.toString(),
+      name: name ?? "SRC-20 Token",
+      symbol: symbol ?? "TOKEN",
+      decimals: Number.isFinite(parsed) ? parsed : 6,
+      totalSupply: supply ?? "0",
     };
   }
 }
