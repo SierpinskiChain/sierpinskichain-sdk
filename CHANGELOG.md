@@ -2,6 +2,16 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
+## 1.7.0 - 2026-12-07
+
+### Changed
+- Version aligned with the node/CLI 1.7.0 release train for the v3-only
+  address migration. **No SDK API changes**: HD wallets and TriWallet still
+  default to v3 (47-character) addresses, and the v1/v2 helpers remain for
+  historical chains.
+- **Note:** v3-only chains reject v1/v2 addresses at the node boundary. Pass
+  v3 addresses to `rpc`, `sendTransaction`, and the token/banking helpers.
+
 ## 1.6.4 - 2026-12-06
 
 ### Added
