@@ -2,6 +2,13 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
+## 1.7.1 - 2026-12-07
+
+### Changed
+- Version aligned with the node/CLI 1.7.1 release train (restart-divergence
+  consensus fix). **No SDK API changes**: the wire addition is an optional
+  COMMIT payload handled entirely by the nodes.
+
 ## 1.7.0 - 2026-12-07
 
 ### Changed
