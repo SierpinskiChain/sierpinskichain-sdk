@@ -2,6 +2,14 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
+## 1.7.2 - 2026-12-07
+
+### Changed
+- Version aligned with the node/CLI 1.7.2 release train. **No SDK API
+  changes**: the node now labels accounting/App Namespace transactions in its
+  explorer-facing transaction JSON, and the banking dApp keeps its session
+  account and linked TriWallet address consistent.
+
 ## 1.7.1 - 2026-12-07
 
 ### Changed
