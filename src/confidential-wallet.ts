@@ -15,6 +15,7 @@
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesToHex, hexToBytes, randomBytes as nobleRandomBytes } from "@noble/hashes/utils";
 import type { SierpinskiClient } from "./client.js";
+import { unwrapSecret, wrapSecret } from "./kem-wrap.js";
 
 export const DEPTH = 32;
 export const INPUTS = 2;
@@ -153,6 +154,8 @@ export interface PlainNote {
   /** Shielded address (32 bytes). */
   owner: Uint8Array;
   memoHash: Uint8Array;
+  /** Optional memo plaintext (≤128 bytes); when present `memoHash` is derived. */
+  memo?: Uint8Array;
 }
 
 export interface OutputNote {
@@ -160,6 +163,7 @@ export interface OutputNote {
   rcm: Uint8Array;
   owner: Uint8Array;
   memoHash: Uint8Array;
+  memo?: Uint8Array;
 }
 
 export interface StatementJson {
@@ -196,8 +200,14 @@ export interface ProofRequest {
 
 const toNum = (v: bigint | number): number => Number(v);
 
-function noteCommitment(tokenId: number, n: { value: bigint | number; rcm: Uint8Array; owner: Uint8Array; memoHash: Uint8Array }): Uint8Array {
-  return hashNote(tokenId, n.value, n.rcm, n.owner, n.memoHash);
+function memoHashOf(n: { memoHash?: Uint8Array; memo?: Uint8Array }): Uint8Array {
+  if (n.memoHash) return n.memoHash;
+  if (n.memo !== undefined) return memoHash(n.memo);
+  throw new Error("note has neither a memo nor a memoHash");
+}
+
+function noteCommitment(tokenId: number | bigint, n: { value: bigint | number; rcm: Uint8Array; owner: Uint8Array; memoHash?: Uint8Array; memo?: Uint8Array }): Uint8Array {
+  return hashNote(tokenId, n.value, n.rcm, n.owner, memoHashOf(n));
 }
 
 /** Build a 2-in/2-out witness from two known input notes and two outputs. */
@@ -246,11 +256,11 @@ export function buildTransferWitness(params: {
     in_value: params.inputs.map((i) => toNum(i.value)),
     in_rcm: params.inputs.map((i) => Array.from(i.rcm)),
     in_owner: params.inputs.map((i) => Array.from(i.owner)),
-    in_memo_hash: params.inputs.map((i) => Array.from(i.memoHash)),
+    in_memo_hash: params.inputs.map((i) => Array.from(memoHashOf(i))),
     out_value: params.outputs.map((o) => toNum(o.value)),
     out_rcm: params.outputs.map((o) => Array.from(o.rcm)),
     out_owner: params.outputs.map((o) => Array.from(o.owner)),
-    out_memo_hash: params.outputs.map((o) => Array.from(o.memoHash)),
+    out_memo_hash: params.outputs.map((o) => Array.from(memoHashOf(o))),
     nk: Array.from(params.nk),
     sibling: siblings.map((s) => s.sibling.map((x) => Array.from(x))),
     bit: siblings.map((s) => s.bit),
@@ -292,7 +302,7 @@ export function buildShieldWitness(params: {
     out_value: [toNum(params.note.value), toNum(params.dummy.value)],
     out_rcm: [Array.from(params.note.rcm), Array.from(params.dummy.rcm)],
     out_owner: [Array.from(params.note.owner), Array.from(params.dummy.owner)],
-    out_memo_hash: [Array.from(params.note.memoHash), Array.from(params.dummy.memoHash)],
+    out_memo_hash: [Array.from(memoHashOf(params.note)), Array.from(memoHashOf(params.dummy))],
     nk: Array.from(ZERO32),
     sibling: [
       Array.from({ length: DEPTH }, () => Array.from(ZERO32)),
@@ -346,6 +356,94 @@ export function buildUnshieldWitness(params: {
   };
 }
 
+// ── Note ciphertext (ML-KEM-768 envelopes) ──────────────────────────────────
+//
+// Plaintext layout (little-endian), mirrored by the node's structural check:
+//   [0] version=1  [1..9] token  [9..17] value  [17..49] rcm
+//   [49..81] owner  [81..113] memoHash  [113..115] memo_len  [..] memo
+//
+// The plaintext carries `memoHash` directly (rather than deriving it from the
+// memo) so a wallet can recover any note whose commitment used an arbitrary
+// memo hash. The recipient recomputes the commitment after opening and rejects
+// an envelope that does not match its leaf.
+
+export const NOTE_ENCODING_VERSION = 1;
+export const MAX_MEMO_LEN = 128;
+export const NOTE_PLAINTEXT_HEADER_LEN = 1 + 8 + 8 + 32 + 32 + 32 + 2;
+
+export interface DecryptedNote {
+  tokenId: number;
+  value: bigint;
+  rcm: Uint8Array;
+  owner: Uint8Array;
+  memoHash: Uint8Array;
+  memo: Uint8Array;
+}
+
+export function encodeNotePlaintext(
+  tokenId: number | bigint,
+  note: { value: bigint | number; rcm: Uint8Array; owner: Uint8Array; memoHash?: Uint8Array; memo?: Uint8Array },
+): Uint8Array {
+  const memo = note.memo ?? new Uint8Array(0);
+  if (memo.length > MAX_MEMO_LEN) throw new Error(`memo exceeds ${MAX_MEMO_LEN} bytes`);
+  const out = new Uint8Array(NOTE_PLAINTEXT_HEADER_LEN + memo.length);
+  const dv = new DataView(out.buffer);
+  out[0] = NOTE_ENCODING_VERSION;
+  dv.setBigUint64(1, BigInt(tokenId), true);
+  dv.setBigUint64(9, BigInt(note.value), true);
+  out.set(note.rcm, 17);
+  out.set(note.owner, 49);
+  out.set(memoHashOf(note), 81);
+  dv.setUint16(113, memo.length, true);
+  out.set(memo, 115);
+  return out;
+}
+
+export function decodeNotePlaintext(bytes: Uint8Array): DecryptedNote {
+  if (bytes.length < NOTE_PLAINTEXT_HEADER_LEN) throw new Error("note plaintext too short");
+  if (bytes[0] !== NOTE_ENCODING_VERSION) throw new Error("unsupported note payload version");
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const memoLen = dv.getUint16(113, true);
+  if (memoLen > MAX_MEMO_LEN) throw new Error("memo too long");
+  if (bytes.length !== NOTE_PLAINTEXT_HEADER_LEN + memoLen) throw new Error("note plaintext has trailing bytes");
+  return {
+    tokenId: Number(dv.getBigUint64(1, true)),
+    value: BigInt(dv.getBigUint64(9, true)),
+    rcm: bytes.slice(17, 49),
+    owner: bytes.slice(49, 81),
+    memoHash: bytes.slice(81, 113),
+    memo: bytes.slice(115),
+  };
+}
+
+/** Seal an output note to an ML-KEM-768 public key. */
+export async function sealOutputNote(
+  tokenId: number | bigint,
+  note: OutputNote,
+  recipientPk: Uint8Array,
+): Promise<Uint8Array> {
+  return wrapSecret(recipientPk, encodeNotePlaintext(tokenId, note));
+}
+
+/**
+ * Open an envelope and check it against the expected leaf commitment. Throws if
+ * the key is wrong, the envelope is malformed/tampered, or the decrypted note
+ * does not hash to `expectedCommitment`.
+ */
+export async function openOutputNote(
+  envelope: Uint8Array,
+  recipientSk: Uint8Array,
+  expectedCommitment: Uint8Array,
+): Promise<DecryptedNote> {
+  const plaintext = await unwrapSecret(recipientSk, envelope);
+  const note = decodeNotePlaintext(plaintext);
+  const cm = hashNote(note.tokenId, note.value, note.rcm, note.owner, note.memoHash);
+  if (bytesToHex(cm) !== bytesToHex(expectedCommitment)) {
+    throw new Error("envelope does not match the commitment");
+  }
+  return note;
+}
+
 // ── Sync + prove ─────────────────────────────────────────────────────────────
 
 export interface PoolLeaf {
@@ -378,6 +476,74 @@ export class ConfidentialWallet {
     const out: Uint8Array[] = [];
     for (const leaf of leaves) out[leaf.index] = hexToBytes(leaf.commitment);
     return out;
+  }
+
+  /**
+   * Fetch leaves, fetch the ciphertexts for them, and return the notes this
+   * wallet can open. Envelopes that do not decrypt or do not match the leaf
+   * commitment are skipped, so one bad envelope cannot hide the others.
+   */
+  async syncNotes(token: string, recipientSk: Uint8Array): Promise<PlainNote[]> {
+    const leaves = await this.syncLeaves(token);
+    const found: PlainNote[] = [];
+    const pageSize = 16;
+    for (let i = 0; i < leaves.length; i += pageSize) {
+      const batch = leaves.slice(i, i + pageSize);
+      const page = await this.client.getNoteCiphertexts(batch.map((leaf) => leaf.commitment));
+      const byCommitment = new Map(page.notes.map((n) => [n.commitment, n.envelopes]));
+      if (page.truncated) {
+        // The node stopped early to keep the response bounded; fetch the rest
+        // one at a time rather than losing those notes.
+        for (const leaf of batch) {
+          if (byCommitment.has(leaf.commitment)) continue;
+          const single = await this.client.getNoteCiphertext(leaf.commitment);
+          byCommitment.set(single.commitment, single.envelopes);
+        }
+      }
+      for (const leaf of batch) {
+        const envelopes = byCommitment.get(leaf.commitment) ?? [];
+        const expected = hexToBytes(leaf.commitment);
+        for (const envHex of envelopes) {
+          try {
+            const note = await openOutputNote(hexToBytes(envHex), recipientSk, expected);
+            found.push({
+              index: leaf.index,
+              value: note.value,
+              rcm: note.rcm,
+              owner: note.owner,
+              memoHash: note.memoHash,
+              memo: note.memo,
+            });
+            break;
+          } catch {
+            // Wrong recipient or a forged/tampered envelope; try the next one.
+          }
+        }
+      }
+    }
+    return found;
+  }
+
+  /**
+   * Seal each non-zero output to the recipient (and the auditor, for a regulated
+   * token) and publish the ciphertexts under the output commitments. Delivery
+   * is independent of the proof: call this after the op is accepted.
+   */
+  async publishNotes(
+    token: string,
+    tokenId: number | bigint,
+    outputs: OutputNote[],
+    keys: { recipientPk: Uint8Array; auditorPk?: Uint8Array },
+  ): Promise<void> {
+    for (const output of outputs) {
+      if (BigInt(output.value) === 0n) continue;
+      const commitment = bytesToHex(noteCommitment(tokenId, output));
+      const envelopes = [bytesToHex(await sealOutputNote(tokenId, output, keys.recipientPk))];
+      if (keys.auditorPk) {
+        envelopes.push(bytesToHex(await sealOutputNote(tokenId, output, keys.auditorPk)));
+      }
+      await this.client.submitNotes({ token, commitment, envelopes });
+    }
   }
 
   /** POST a witness to a local/delegated prover and return the hex receipt. */

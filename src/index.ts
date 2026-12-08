@@ -11,6 +11,13 @@ export {
   buildTransferWitness,
   buildShieldWitness,
   buildUnshieldWitness,
+  sealOutputNote,
+  openOutputNote,
+  encodeNotePlaintext,
+  decodeNotePlaintext,
+  NOTE_ENCODING_VERSION,
+  NOTE_PLAINTEXT_HEADER_LEN,
+  MAX_MEMO_LEN,
   hashNote,
   hashNullifier,
   nullifierPublicKey,
@@ -30,6 +37,7 @@ export type {
   StatementJson,
   WitnessJson,
   PoolLeaf,
+  DecryptedNote,
 } from "./confidential-wallet.js";
 export {
   toAddress,

@@ -687,8 +687,33 @@ export class SierpinskiClient {
   async getNullifierStatus(
     token: string,
     nullifier: string,
-  ): Promise<NullifierStatus> {
+  ): Promise<{ spent: boolean }> {
     return this.rpc("getNullifierStatus", { token, nullifier });
+  }
+
+  /** Attach ML-KEM note ciphertexts to a published commitment. */
+  async submitNotes(params: {
+    token: string;
+    commitment: string;
+    envelopes: string[];
+  }): Promise<{ status: string; commitment: string; envelopes: number }> {
+    return this.rpc("submitNotes", params);
+  }
+
+  /** Fetch the ciphertext envelopes for one output commitment. */
+  async getNoteCiphertext(commitment: string): Promise<{
+    commitment: string;
+    envelopes: string[];
+  }> {
+    return this.rpc("getNoteCiphertext", { commitment });
+  }
+
+  /** Fetch ciphertext envelopes for up to 16 commitments in one call. */
+  async getNoteCiphertexts(commitments: string[]): Promise<{
+    notes: { commitment: string; envelopes: string[] }[];
+    truncated?: boolean;
+  }> {
+    return this.rpc("getNoteCiphertext", { commitments });
   }
 
   get wsConnected(): boolean {
