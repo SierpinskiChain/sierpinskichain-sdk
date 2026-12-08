@@ -24,6 +24,7 @@ export const OUTPUTS = 2;
 export const MODE_TRANSFER = 0;
 export const MODE_UNSHIELD = 1;
 export const MODE_SHIELD = 2;
+export const MODE_PRODUCT = 3;
 
 const TAG_NOTE = 1;
 const TAG_NODE = 2;
@@ -218,10 +219,16 @@ export function buildTransferWitness(params: {
   inputs: [PlainNote, PlainNote];
   outputs: [OutputNote, OutputNote];
   leaves: Uint8Array[];
+  /** When set, this leg is bound to an atomic product bundle. */
+  productId?: number;
 }): ProofRequest {
   const fee = params.fee ?? 0;
   const tree = buildTree(params.leaves);
   const address = shieldedAddress(params.nk);
+  const productId = params.productId ?? 0;
+  if (params.productId !== undefined && productId === 0) {
+    throw new Error("productId must be non-zero");
+  }
 
   for (const input of params.inputs) {
     const cm = noteCommitment(params.tokenId, input);
@@ -240,12 +247,12 @@ export function buildTransferWitness(params: {
   );
 
   const statement: StatementJson = {
-    mode: MODE_TRANSFER,
+    mode: productId === 0 ? MODE_TRANSFER : MODE_PRODUCT,
     token_id: params.tokenId,
     anchor: Array.from(tree.root),
     fee: toNum(fee),
     exit_amount: 0,
-    exit_recipient: 0,
+    exit_recipient: productId,
     nullifiers: nullifiers.map((n) => Array.from(n)),
     commitments: params.outputs.map((o) => Array.from(noteCommitment(params.tokenId, o))),
   };

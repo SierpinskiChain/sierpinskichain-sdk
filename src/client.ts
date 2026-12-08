@@ -700,6 +700,35 @@ export class SierpinskiClient {
     return this.rpc("submitNotes", params);
   }
 
+  /**
+   * Submit two bound transfer legs as one atomic product (swap or loan). The
+   * caller assembles the legs; both are bound to `product_id` and apply
+   * together or not at all.
+   */
+  async submitProduct(params: {
+    from?: string;
+    product_id: number | string;
+    legs: {
+      token: string;
+      anchor: string;
+      nullifiers: string[];
+      commitments: string[];
+      proof: string;
+    }[];
+  }): Promise<{ status: string; product_id: number; bundle_digest: string }> {
+    return this.rpc("submitProduct", params);
+  }
+
+  /** Fetch a stored product bundle by digest (no amounts are revealed). */
+  async getProduct(digest: string): Promise<{
+    found: boolean;
+    digest?: string;
+    bytes?: number;
+    bundle?: string;
+  }> {
+    return this.rpc("getProduct", { digest });
+  }
+
   /** Fetch the ciphertext envelopes for one output commitment. */
   async getNoteCiphertext(commitment: string): Promise<{
     commitment: string;

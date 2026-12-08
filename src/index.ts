@@ -28,6 +28,7 @@ export {
   MODE_TRANSFER,
   MODE_SHIELD,
   MODE_UNSHIELD,
+  MODE_PRODUCT,
 } from "./confidential-wallet.js";
 export type {
   MerkleTree,
