@@ -5,6 +5,16 @@
  * WebSocket: optional; auto-reconnects on disconnect.
  */
 import type {
+  ConfidentialOpResult,
+  ConfidentialPoolInfo,
+  ConfidentialTransferParams,
+  EnableConfidentialParams,
+  NullifierStatus,
+  ProofUploadResult,
+  ShieldParams,
+  UnshieldParams,
+} from "./confidential.js";
+import type {
   SierpinskiClientConfig,
   RpcRequest,
   RpcResponse,
@@ -600,6 +610,73 @@ export class SierpinskiClient {
 
   async revokeMultisigApproval(params: RevokeMultisigApprovalParams): Promise<MultisigActionResult> {
     return this.rpc("revokeMultisigApproval", params);
+  }
+
+  // ── Confidential pool ─────────────────────────────────────────────────────
+
+  async enableConfidential(
+    params: EnableConfidentialParams,
+  ): Promise<{ status: string; enabled: boolean }> {
+    return this.rpc("enableConfidential", {
+      token: params.token,
+      from: params.from,
+      enable: params.enable ?? true,
+    });
+  }
+
+  async shield(params: ShieldParams): Promise<ConfidentialOpResult> {
+    return this.rpc("shield", {
+      token: params.token,
+      from: params.from,
+      amount: String(params.amount),
+      commitment: params.commitment,
+      dummy_commitment: params.dummyCommitment,
+      proof: params.proof,
+    });
+  }
+
+  async shieldedTransfer(
+    params: ConfidentialTransferParams,
+  ): Promise<ConfidentialOpResult> {
+    return this.rpc("shieldedTransfer", {
+      token: params.token,
+      from: params.from,
+      fee: String(params.fee ?? 0),
+      anchor: params.anchor,
+      nullifiers: params.nullifiers,
+      commitments: params.commitments,
+      proof: params.proof,
+    });
+  }
+
+  async unshield(params: UnshieldParams): Promise<ConfidentialOpResult> {
+    return this.rpc("unshield", {
+      token: params.token,
+      from: params.from,
+      fee: String(params.fee ?? 0),
+      anchor: params.anchor,
+      nullifiers: params.nullifiers,
+      commitments: params.commitments,
+      exit_amount: String(params.exitAmount),
+      to: params.to,
+      proof: params.proof,
+    });
+  }
+
+  /** Upload proof bytes and return their content address. */
+  async submitProof(proof: string): Promise<ProofUploadResult> {
+    return this.rpc("submitProof", { proof });
+  }
+
+  async getPoolInfo(token: string): Promise<ConfidentialPoolInfo> {
+    return this.rpc("getPoolInfo", { token });
+  }
+
+  async getNullifierStatus(
+    token: string,
+    nullifier: string,
+  ): Promise<NullifierStatus> {
+    return this.rpc("getNullifierStatus", { token, nullifier });
   }
 
   get wsConnected(): boolean {

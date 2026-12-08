@@ -18,6 +18,16 @@ export {
 } from "./wallet-slip0010.js";
 export type { AddressAliases, AddressVersion } from "./wallet-slip0010.js";
 export type { SeedFormat } from "./wallet-core.js";
+export type {
+  ConfidentialOpResult,
+  ConfidentialPoolInfo,
+  ConfidentialTransferParams,
+  EnableConfidentialParams,
+  NullifierStatus,
+  ProofUploadResult,
+  ShieldParams,
+  UnshieldParams,
+} from "./confidential.js";
 export {
   entropyToMnemonicBip39,
   mnemonicToEntropyBip39,
