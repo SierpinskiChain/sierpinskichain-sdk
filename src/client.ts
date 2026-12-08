@@ -672,6 +672,18 @@ export class SierpinskiClient {
     return this.rpc("getPoolInfo", { token });
   }
 
+  async getPoolLeaves(
+    token: string,
+    from = 0,
+    limit = 512,
+  ): Promise<{
+    count: number;
+    from: number;
+    leaves: { index: number; commitment: string }[];
+  }> {
+    return this.rpc("getPoolLeaves", { token, from, limit });
+  }
+
   async getNullifierStatus(
     token: string,
     nullifier: string,

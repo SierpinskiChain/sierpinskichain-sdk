@@ -6,6 +6,32 @@ export {
 } from "./client.js";
 export { HdWallet } from "./wallet.js";
 export {
+  ConfidentialWallet,
+  buildTree,
+  buildTransferWitness,
+  buildShieldWitness,
+  buildUnshieldWitness,
+  hashNote,
+  hashNullifier,
+  nullifierPublicKey,
+  shieldedAddress,
+  memoHash,
+  randomBytes32,
+  DEPTH,
+  MODE_TRANSFER,
+  MODE_SHIELD,
+  MODE_UNSHIELD,
+} from "./confidential-wallet.js";
+export type {
+  MerkleTree,
+  PlainNote,
+  OutputNote,
+  ProofRequest,
+  StatementJson,
+  WitnessJson,
+  PoolLeaf,
+} from "./confidential-wallet.js";
+export {
   toAddress,
   toAddressV2,
   toAddressVersioned,
