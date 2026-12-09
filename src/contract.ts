@@ -1,22 +1,37 @@
 export { ContractClient } from "./contract-client.js";
-export { extractWasmExports, abiFromWasmExports, generateTypeScriptBindings } from "./contract-abi.js";
+export { contractCodeHash, toWasmBytes, wasmToBase64 } from "./contract-code.js";
+export {
+  abiFromWasmExports,
+  extractWasmExports,
+  generateTypeScriptBindings,
+  parseContractAbi,
+} from "./contract-abi.js";
 
 export type {
-  ContractClientConfig,
-  DeployParams,
-  DeployResult,
+  AbiMethod,
+  AbiMode,
+  BindingGenerationOptions,
   CallParams,
   CallResult,
-  QueryParams,
-  QueryResult,
+  ContractAbi,
+  ContractCallAuth,
+  ContractCallParams,
+  ContractCallResult,
+  ContractClientConfig,
   ContractEvent,
   ContractEventFilter,
   ContractEventHandler,
+  ContractInfo,
+  ContractQueryParams,
+  ContractQueryResult,
+  ContractWasmInput,
+  DeployParams,
+  DeployResult,
+  QueryParams,
+  QueryResult,
   UnsubscribeFn,
-  AbiMode,
-  AbiMethod,
-  ContractAbi,
-  WasmExportKind,
+  WasmDeployParams,
+  WasmDeployResult,
   WasmExportEntry,
-  BindingGenerationOptions,
+  WasmExportKind,
 } from "./contract-types.js";

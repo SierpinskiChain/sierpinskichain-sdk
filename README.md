@@ -44,6 +44,94 @@ import { MpcClient, createMpcSigner } from "@sierpinskichain/sdk/mpc";
 import { AppStateClient } from "@sierpinskichain/sdk/app-state";
 ```
 
+## WASM contracts (on-chain modules)
+
+Contracts are deployed as **bytecode**, not source. The node stores the `.wasm`
+and executes the exports in its sandbox; your source stays with you.
+
+| What you build | Language | Runs where | Source shared? |
+|----------------|----------|------------|----------------|
+| dApp, bot, indexer, back-office module | TypeScript / any | Off-chain, calls the SDK | Your choice |
+| On-chain contract | Zig, Rust, C, AssemblyScript | Node WASM sandbox | Bytecode only |
+| Native node module | Zig / C ABI | Validator process | Governed, first-party only |
+
+```ts
+import { ContractClient, contractCodeHash } from "@sierpinskichain/sdk/contract";
+
+const contracts = new ContractClient({ nodeUrl });
+const wasm = new Uint8Array(await Bun.file("counter.wasm").arrayBuffer());
+
+const deployed = await contracts.deployWasm({
+  contract: "counter",
+  wasm,
+  caller: "your.wallet.sp",
+  pubkey: process.env.SPC_PUBKEY, // optional; salts the address with `name`
+  verify: true, // waits for getContract().bytecode_hash to match
+});
+
+await contracts.callMethod({
+  contract: deployed.contract_address,
+  method: "increment",
+  args: "",
+  caller: "your.wallet.sp",
+  // auth: signContractCall(key, contract, "increment", "", nonce),
+});
+
+const count = await contracts.queryKey({
+  contract: deployed.contract_address,
+  key: "count",
+});
+
+console.log(deployed.code_hash, count.value);
+```
+
+- `deployWasm` accepts `Uint8Array`, `ArrayBuffer`, base64, or `0x`-hex.
+- `callMethod` never accepts `wasm_code`; calls always use the deployed bytecode.
+- `queryKey` reads KV without executing code.
+- `contractCodeHash` returns the same BLAKE3 hash as `getContract().bytecode_hash`.
+- `parseContractAbi` and `generateTypeScriptBindings` turn an ABI JSON file into
+  typed `callMethod`/`queryKey` wrappers.
+
+Sample modules live in `examples/contracts/counter/`: a Zig contract and an
+AssemblyScript (TypeScript-like) contract, both using the same host ABI.
+
+```bash
+# Zig and AssemblyScript samples
+cd examples/contracts/counter
+npm install
+npm run build
+cd ../../..
+
+SIERPINSKI_RPC_URL=http://127.0.0.1:40406 \
+SPC_CALLER=your.wallet.sp \
+bun run examples/contract-wasm.ts
+```
+
+The ABI JSON can also generate typed wrappers:
+
+```ts
+import { generateTypeScriptBindings, parseContractAbi } from "@sierpinskichain/sdk/contract";
+
+const abi = parseContractAbi(abiJson);
+const source = generateTypeScriptBindings(abi, { contract: "counter" });
+// async increment(params) -> client.callMethod(...)
+// async query_count()     -> client.queryKey({ key: "count" })
+```
+
+For a production node with `require_signed_callers`, attach the auth envelope to
+both deploy and call:
+
+```ts
+import { signContractCall } from "@sierpinskichain/sdk";
+
+const auth = signContractCall(key, contractAddress, "increment", "", nonce);
+await contracts.callMethod({ contract: contractAddress, method: "increment", caller, auth });
+```
+
+**TypeScript developers:** full TypeScript runs off-chain against the SDK.
+On-chain TypeScript must be compiled to WASM with AssemblyScript, or another
+language that targets `wasm32` and the host ABI.
+
 ## MPC (threshold signing)
 
 MPC accounts sign the same `SignedTx` / `SignedContractCall` shapes as

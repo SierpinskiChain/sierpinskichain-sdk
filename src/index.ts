@@ -75,7 +75,16 @@ export {
   BIP39_SEED_LEN,
   BIP39_PBKDF2_ROUNDS,
 } from "./bip39.js";
-export { ContractClient } from "./contract.js";
+export {
+  ContractClient,
+  contractCodeHash,
+  toWasmBytes,
+  wasmToBase64,
+  abiFromWasmExports,
+  extractWasmExports,
+  generateTypeScriptBindings,
+  parseContractAbi,
+} from "./contract.js";
 export { StorageClient } from "./storage.js";
 export { AiClient } from "./ai.js";
 export type {
@@ -144,6 +153,15 @@ export type {
   WasmExportKind,
   WasmExportEntry,
   BindingGenerationOptions,
+  ContractCallAuth,
+  ContractCallParams,
+  ContractCallResult,
+  ContractInfo,
+  ContractQueryParams,
+  ContractQueryResult,
+  ContractWasmInput,
+  WasmDeployParams,
+  WasmDeployResult,
 } from "./contract.js";
 export type {
   StorageClientConfig,

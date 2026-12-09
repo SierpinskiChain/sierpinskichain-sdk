@@ -2,6 +2,31 @@
 
 All notable changes to `@sierpinskichain/sdk` are documented in this file.
 
+## 1.8.0 - 2026-12-09
+
+### Added
+- **WASM contract client**: `ContractClient.deployWasm`, `callMethod`,
+  `queryKey`, `getContract` and `waitForCode`. `deployWasm` accepts bytes,
+  ArrayBuffer, base64 or `0x`-hex, returns the bytecode hash, and verifies it
+  against `getContract().bytecode_hash` by default.
+- **Bytecode helpers**: `toWasmBytes`, `wasmToBase64`, `contractCodeHash`.
+- **ABI helpers**: `parseContractAbi` and updated
+  `generateTypeScriptBindings`, which now emits typed `callMethod`/`queryKey`
+  wrappers. `query_`/`get_`/`read_`/`view_` exports infer a KV key.
+- **Sample modules**: `examples/contracts/counter/` with Zig and AssemblyScript
+  implementations plus `counter.abi.json`, and `examples/contract-wasm.ts`.
+
+### Changed
+- Contract response types now match the node fields (`contract_address`,
+  `bytecode_hash`, `method`, `result`); the legacy `contract` field remains as a
+  compatibility alias.
+- `generateTypeScriptBindings` now targets the WASM methods instead of the legacy
+  key/value helpers.
+
+### Security
+- `callMethod` refuses caller-supplied `wasm_code`; calls execute only the
+  bytecode already deployed to the contract.
+
 ## 1.7.2 - 2026-12-07
 
 ### Changed
