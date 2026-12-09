@@ -23,6 +23,8 @@ import {
   listenForWalletResponses,
   connectTriWallet,
 } from "./triwallet.js";
+import type { TriWalletConnectResult } from "./triwallet.js";
+import type { AccountKind } from "./mpc-types.js";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,8 +32,14 @@ export interface TriWalletState {
   accounts: string[];
   isConnecting: boolean;
   error: string | null;
-  connect: (walletUrl?: string) => Promise<string[]>;
+  /** `unknown` until the dApp asks the wallet (`spc_getAccountKind`). */
+  accountKind: AccountKind | "unknown";
+  /** True while a biometric/quorum step-up is in flight. */
+  stepUpPending: boolean;
+  connect: (walletUrl?: string, challenge?: string) => Promise<TriWalletConnectResult>;
   disconnect: () => void;
+  setAccountKind: (kind: AccountKind | "unknown") => void;
+  setStepUpPending: (pending: boolean) => void;
 }
 
 // ── Context (optional, for app-wide state sharing) ──────────────────────────
@@ -50,13 +58,15 @@ export function TriWalletProvider({ children }: TriWalletProviderProps) {
   const [accounts, setAccounts] = useState<string[]>([]);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [accountKind, setAccountKind] = useState<AccountKind | "unknown">("unknown");
+  const [stepUpPending, setStepUpPending] = useState(false);
 
-  const connect = useCallback(async (walletUrl?: string) => {
+  const connect = useCallback(async (walletUrl?: string, challenge?: string) => {
     setIsConnecting(true);
     setError(null);
     try {
-      const result = await connectTriWallet(walletUrl);
-      setAccounts(result);
+      const result = await connectTriWallet(walletUrl, challenge);
+      setAccounts(result.accounts);
       return result;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Connection failed";
@@ -70,11 +80,24 @@ export function TriWalletProvider({ children }: TriWalletProviderProps) {
   const disconnect = useCallback(() => {
     setAccounts([]);
     setError(null);
+    setAccountKind("unknown");
+    setStepUpPending(false);
   }, []);
 
   return (
     <TriWalletContext.Provider
-      value={{ accounts, isConnecting, error, connect, disconnect, ready: true }}
+      value={{
+        accounts,
+        isConnecting,
+        error,
+        accountKind,
+        stepUpPending,
+        connect,
+        disconnect,
+        setAccountKind,
+        setStepUpPending,
+        ready: true,
+      }}
     >
       {children}
     </TriWalletContext.Provider>
@@ -93,13 +116,15 @@ export function useTriWallet(): TriWalletState {
   const [accounts, setAccounts] = useState<string[]>([]);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [accountKind, setAccountKind] = useState<AccountKind | "unknown">("unknown");
+  const [stepUpPending, setStepUpPending] = useState(false);
 
-  const connect = useCallback(async (walletUrl?: string) => {
+  const connect = useCallback(async (walletUrl?: string, challenge?: string) => {
     setIsConnecting(true);
     setError(null);
     try {
-      const result = await connectTriWallet(walletUrl);
-      setAccounts(result);
+      const result = await connectTriWallet(walletUrl, challenge);
+      setAccounts(result.accounts);
       return result;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Connection failed";
@@ -113,9 +138,21 @@ export function useTriWallet(): TriWalletState {
   const disconnect = useCallback(() => {
     setAccounts([]);
     setError(null);
+    setAccountKind("unknown");
+    setStepUpPending(false);
   }, []);
 
-  return { accounts, isConnecting, error, connect, disconnect };
+  return {
+    accounts,
+    isConnecting,
+    error,
+    accountKind,
+    stepUpPending,
+    connect,
+    disconnect,
+    setAccountKind,
+    setStepUpPending,
+  };
 }
 
 // ── Listener component ───────────────────────────────────────────────────────

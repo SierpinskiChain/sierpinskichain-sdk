@@ -521,3 +521,37 @@ describe("sdk root umbrella exports", () => {
     expect(typeof RootAiClient).toBe("function");
   });
 });
+
+// ── P18-T13: checksummed mnemonic ─────────────────────────────────────────────
+
+describe("wallet mnemonic checksum", () => {
+  const entropy = new Uint8Array([0, 1, 42, 100, 200, 255, 7, 64, 128, 3, 17, 99, 150, 200, 240, 10]);
+
+  test("checksum word matches the Zig/known vector", async () => {
+    const { mnemonicChecksumWord } = await import("./wallet-mnemonic.js");
+    expect(mnemonicChecksumWord(entropy)).toBe("dust");
+  });
+
+  test("17-word mnemonic round-trips and rejects a swapped word", async () => {
+    const { entropyToMnemonic, entropyToMnemonicChecked, mnemonicToEntropyAny } = await import(
+      "./wallet-mnemonic.js"
+    );
+    const words = entropyToMnemonicChecked(entropy);
+    expect(words.length).toBe(17);
+    expect(mnemonicToEntropyAny(words)).toEqual(entropy);
+
+    const swapped = [...words];
+    [swapped[0], swapped[1]] = [swapped[1]!, swapped[0]!];
+    expect(mnemonicToEntropyAny(swapped)).toBeNull();
+
+    // Legacy 16-word form is still accepted.
+    expect(mnemonicToEntropyAny(entropyToMnemonic(entropy))).toEqual(entropy);
+  });
+
+  test("HdWallet restores from a 17-word mnemonic", async () => {
+    const { entropyToMnemonicChecked } = await import("./wallet-mnemonic.js");
+    const w = HdWallet.fromMnemonic(entropyToMnemonicChecked(entropy));
+    expect(w).not.toBeNull();
+    expect(w!.checkedMnemonicWords).toEqual(entropyToMnemonicChecked(entropy));
+  });
+});

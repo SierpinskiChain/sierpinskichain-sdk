@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from "react";
-import { HdWallet } from "@sierpinskichain/sdk/wallet";
+"use client";
+
+import { useMemo, useState } from "react";
+import { HdWallet } from "./wallet.js";
 
 export type WalletAccount = { index: number; address: string };
 export type WalletRecord = {
@@ -90,7 +92,7 @@ export function WalletPanel(props: WalletPanelProps) {
           <h3>Accounts</h3>
           <button type="button" onClick={() => props.onCreateWallet("Wallet")}>Create Wallet</button>
           <textarea
-            placeholder="Paste 16-word mnemonic"
+            placeholder="Paste a 12/24-word BIP39 or 16/17-word mnemonic"
             value={importText}
             onChange={(event) => setImportText(event.currentTarget.value)}
           />

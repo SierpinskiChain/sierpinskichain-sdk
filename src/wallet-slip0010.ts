@@ -73,14 +73,94 @@ export function verify(signature: Uint8Array, message: Uint8Array, publicKey: Ui
 // ── Address derivation ────────────────────────────────────────────────────────
 
 /**
- * Compute the Sierpinski address: Base58 of Blake3(pubkey)[0..10] + ".sp" (12 chars)
+ * Compute the Sierpinski v1 address: Base58 of Blake3(pubkey)[0..10] + ".sp"
+ * (12 chars, ~80-bit space). Kept for the dual-accept window.
  * e.g. "AGjXpZq4RmTf.sp"
  */
 export function toAddress(key: HdKey): string {
-  const pubkey = toPublicKeyBytes(key);
+  return pubkeyToAddressV1(toPublicKeyBytes(key));
+}
+
+/**
+ * Legacy v1 address for raw 32-byte public key material:
+ * `Base58(Blake3(pubkey)[0..10])` truncated to 12 chars, plus `.sp`.
+ */
+export function pubkeyToAddressV1(pubkey: Uint8Array): string {
   const hash = blake3(pubkey);
   const b58 = base58Encode(hash.slice(0, 10));
   return `${b58.slice(0, 12)}.sp`;
+}
+
+/** v2 address body length (22 Base58 chars, 128-bit space). */
+export const V2_ADDRESS_LEN = 22;
+
+/**
+ * Compute the Sierpinski v2 address:
+ * `Base58(Blake3("sierpinski-address-v2" || pubkey)[0..16])`, normalised to
+ * exactly 22 characters with base58 `1` padding, plus ".sp" (25 chars total).
+ *
+ * Must match `address.pubkeyToAddressV2` in the Zig node byte-for-byte.
+ */
+export function toAddressV2(key: HdKey): string {
+  return pubkeyToAddressV2(toPublicKeyBytes(key));
+}
+
+/** v2 address for raw 32-byte public key material (cross-language KAT hook). */
+export function pubkeyToAddressV2(pubkey: Uint8Array): string {
+  const domain = new TextEncoder().encode("sierpinski-address-v2");
+  const input = new Uint8Array(domain.length + pubkey.length);
+  input.set(domain, 0);
+  input.set(pubkey, domain.length);
+  const hash = blake3(input);
+  const b58 = base58Encode(hash.slice(0, 16));
+  if (b58.length > V2_ADDRESS_LEN) throw new Error("v2 address encoding too long");
+  const padded = b58.padStart(V2_ADDRESS_LEN, "1");
+  return `${padded}.sp`;
+}
+
+/** Address format used for newly created accounts. */
+export type AddressVersion = 1 | 2 | 3;
+
+export interface AddressAliases {
+  /** Legacy 15-character address. */
+  v1: string;
+  /** Current 25-character address. */
+  v2: string;
+}
+
+/**
+ * Both addresses for one public key. The same key controls both, so a dApp can
+ * keep a v1-era session valid after the user upgrades to v2.
+ */
+export function addressAliases(pubkey: Uint8Array): AddressAliases {
+  return { v1: pubkeyToAddressV1(pubkey), v2: pubkeyToAddressV2(pubkey) };
+}
+
+/** 1 for a 15-char legacy address, 2 for 25 chars, 3 for 47, null if malformed. */
+export function addressVersionOf(addr: string): AddressVersion | null {
+  if (!isValidAddress(addr)) return null;
+  if (addr.length === 15) return 1;
+  if (addr.length === 47) return 3;
+  return 2;
+}
+
+/** Derive the address for `key` at the requested width (v1/v2 only). */
+export function toAddressVersioned(key: HdKey, version: AddressVersion): string {
+  if (version === 3) {
+    throw new Error("v3 addresses are algorithm-tagged: use addressV3(alg, pk)");
+  }
+  return version === 2 ? toAddressV2(key) : toAddress(key);
+}
+
+/** True for a well-formed v1 (15), v2 (25) or v3 (47) `.sp` address. */
+export function isValidAddress(addr: string): boolean {
+  const B58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
+  if (addr.endsWith(".sp")) {
+    const body = addr.slice(0, -3);
+    if (!B58.test(body)) return false;
+    return body.length === 12 || body.length === V2_ADDRESS_LEN || body.length === 44;
+  }
+  return false;
 }
 
 // ── Seed stretching ───────────────────────────────────────────────────────────

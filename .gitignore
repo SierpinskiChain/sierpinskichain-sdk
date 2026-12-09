@@ -1,1 +1,4 @@
 *.tgz
+dist/
+examples/contracts/**/*.wasm
+examples/contracts/**/node_modules/

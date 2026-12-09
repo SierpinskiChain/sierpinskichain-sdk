@@ -1,6 +1,6 @@
 {
   "name": "@sierpinskichain/sdk",
-  "version": "0.2.0",
+  "version": "1.8.0",
   "description": "TypeScript SDK for the Sierpinski network — typed RPC client and React hooks",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -51,6 +51,31 @@
       "types": "./dist/types/triwallet-react.d.ts",
       "import": "./dist/esm/triwallet-react.js",
       "require": "./dist/cjs/triwallet-react.js"
+    },
+    "./kyc": {
+      "types": "./dist/types/kyc.d.ts",
+      "import": "./dist/esm/kyc.js",
+      "require": "./dist/cjs/kyc.js"
+    },
+    "./app-state": {
+      "types": "./dist/types/app-state.d.ts",
+      "import": "./dist/esm/app-state.js",
+      "require": "./dist/cjs/app-state.js"
+    },
+    "./mpc": {
+      "types": "./dist/types/mpc.d.ts",
+      "import": "./dist/esm/mpc.js",
+      "require": "./dist/cjs/mpc.js"
+    },
+    "./wallet-frost": {
+      "types": "./dist/types/wallet-frost.d.ts",
+      "import": "./dist/esm/wallet-frost.js",
+      "require": "./dist/cjs/wallet-frost.js"
+    },
+    "./mpc-react": {
+      "types": "./dist/types/mpc-react.d.ts",
+      "import": "./dist/esm/mpc-react.js",
+      "require": "./dist/cjs/mpc-react.js"
     }
   },
   "files": [
@@ -65,7 +90,8 @@
     "build:types": "tsc -p tsconfig.build.types.json",
     "build:cjs-meta": "mkdir -p dist/cjs && printf '{\"type\":\"commonjs\"}\\n' > dist/cjs/package.json",
     "build": "bun run clean && bun run build:esm && bun run build:cjs && bun run build:types && bun run build:cjs-meta",
-    "prepublishOnly": "bun run test && bun run typecheck && bun run build",
+    "check:exports": "node ./scripts/check-exports.mjs",
+    "prepublishOnly": "bun run test && bun run typecheck && bun run build && bun run check:exports",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
@@ -79,12 +105,13 @@
   },
   "dependencies": {
     "@noble/curves": "^1.4.0",
-    "@noble/hashes": "^1.4.0"
+    "@noble/hashes": "^1.4.0",
+    "@noble/post-quantum": "^0.7.1"
   },
   "devDependencies": {
-    "typescript": "^5.4.0",
     "@types/bun": "latest",
-    "@types/react": "^18.0.0"
+    "@types/react": "^18.0.0",
+    "typescript": "^5.4.0"
   },
   "publishConfig": {
     "access": "public"
@@ -98,7 +125,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SierpinskiChain/sierpinskichain-sdk.git"
+    "url": "https://github.com/SierpinskiChain/sierpinskichain-sdk"
   },
   "license": "MIT"
 }

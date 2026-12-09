@@ -5,6 +5,16 @@
  * WebSocket: optional; auto-reconnects on disconnect.
  */
 import type {
+  ConfidentialOpResult,
+  ConfidentialPoolInfo,
+  ConfidentialTransferParams,
+  EnableConfidentialParams,
+  NullifierStatus,
+  ProofUploadResult,
+  ShieldParams,
+  UnshieldParams,
+} from "./confidential.js";
+import type {
   SierpinskiClientConfig,
   RpcRequest,
   RpcResponse,
@@ -26,6 +36,20 @@ import type {
   EscrowEvent,
   EscrowEventFilter,
   SignedTx,
+  CreateMultisigParams,
+  CreateMultisigResult,
+  MultisigAccount,
+  ProposeMultisigTxParams,
+  ProposeMultisigTxResult,
+  ApproveMultisigTxParams,
+  ApproveMultisigTxResult,
+  ExecuteMultisigTxParams,
+  ExecuteMultisigTxResult,
+  GetMultisigPendingTxsParams,
+  MultisigPendingTx,
+  CancelMultisigTxParams,
+  RevokeMultisigApprovalParams,
+  MultisigActionResult,
 } from "./types.js";
 
 export class RpcResponseError extends Error {
@@ -253,6 +277,115 @@ export class SierpinskiClient {
     return this.#rpc<T>(method, withDefaultCallerPrincipal(params));
   }
 
+  // ── General RPC convenience methods ─────────────────────────────────────
+
+  /**
+   * Get the chain ID (e.g. "spr:chain-1"). Derived from the node's numeric
+   * `chainId`, which is also the value bound into v2 signing preimages.
+   */
+  async chainId(): Promise<string> {
+    const res = await this.#rpc<{ chain_id: number }>("chainId", {
+      caller_principal: 0,
+    });
+    return `spr:chain-${res.chain_id}`;
+  }
+
+  /** Get current block height. */
+  async blockNumber(): Promise<number> {
+    const info = await this.getNodeInfo();
+    return info.blockHeight;
+  }
+
+  /** Get all token balances for an address. */
+  async getBalances(address: string): Promise<
+    Array<{
+      address: string;
+      name: string;
+      symbol: string;
+      balance: string;
+      decimals: number;
+    }>
+  > {
+    return this.#rpc("getAddressTokenBalances", {
+      address,
+      caller_principal: 0,
+    });
+  }
+
+  /** Get all transactions for an address. */
+  async getAccountTransactions(address: string): Promise<
+    Array<{
+      hash: string;
+      from: string;
+      to: string;
+      amount: string;
+      token: string;
+      timestamp: number;
+      status: string;
+      finalityLevel: number;
+      fee: string;
+    }>
+  > {
+    return this.#rpc("getAddressTransactions", {
+      address,
+      caller_principal: 0,
+    });
+  }
+
+  /**
+   * Get registered .sp names for an address.
+   *
+   * Calls the node's `getNames` reverse index (owner → names). Returns `[]`
+   * when the address owns no names or the node predates the index.
+   */
+  async getSpNames(address: string): Promise<
+    Array<{
+      name: string;
+      owner: string;
+      registeredAt: string;
+      expiresAt: string;
+    }>
+  > {
+    const res = await this.#rpc<{ accepted?: boolean; names?: string[] }>(
+      "getNames",
+      { address, caller_principal: 0 },
+    );
+    if (!res || !Array.isArray(res.names)) return [];
+    return res.names.map((name) => ({
+      name,
+      owner: address,
+      registeredAt: "",
+      expiresAt: "",
+    }));
+  }
+
+  /**
+   * Resolve a `.sp` name to the full address it points at (v1/v2/v3).
+   * Returns `null` when the name is not registered.
+   */
+  async resolveName(name: string): Promise<string | null> {
+    const res = await this.#rpc<{
+      accepted?: boolean;
+      found?: boolean;
+      owner_address?: string;
+    }>("lookupAddress", { address: name, caller_principal: 0 });
+    const owner = res?.owner_address;
+    return res?.found && owner ? owner : null;
+  }
+
+  /** Get KYC SBTs for an address. */
+  async getSbts(address: string): Promise<
+    Array<{
+      sbt_id: number;
+      type: string;
+      issuer: string;
+      level: string;
+      expires_at: number;
+    }>
+  > {
+    return this.#rpc("kyc_list", { address, caller_principal: 0 });
+  }
+
   // ── Escrow RPC wrappers ────────────────────────────────────────────────
 
   async createEscrow(params: CreateEscrowParams): Promise<EscrowMutationResult> {
@@ -443,6 +576,173 @@ export class SierpinskiClient {
     this.#escrowWs?.close();
     this.#escrowWs = null;
     this.#escrowHandlers.clear();
+  }
+
+  // ── Multi-Sig ────────────────────────────────────────────────────────────────
+
+  async createMultisig(params: CreateMultisigParams): Promise<CreateMultisigResult> {
+    return this.rpc("createMultisig", params);
+  }
+
+  async getMultisigAccount(account_id: number): Promise<MultisigAccount> {
+    return this.rpc("getMultisigAccount", { account_id });
+  }
+
+  async proposeMultisigTx(params: ProposeMultisigTxParams): Promise<ProposeMultisigTxResult> {
+    return this.rpc("proposeMultisigTx", params);
+  }
+
+  async approveMultisigTx(params: ApproveMultisigTxParams): Promise<ApproveMultisigTxResult> {
+    return this.rpc("approveMultisigTx", params);
+  }
+
+  async executeMultisigTx(params: ExecuteMultisigTxParams): Promise<ExecuteMultisigTxResult> {
+    return this.rpc("executeMultisigTx", params);
+  }
+
+  async getMultisigPendingTxs(params: GetMultisigPendingTxsParams): Promise<MultisigPendingTx[]> {
+    return this.rpc("getMultisigPendingTxs", params);
+  }
+
+  async cancelMultisigTx(params: CancelMultisigTxParams): Promise<MultisigActionResult> {
+    return this.rpc("cancelMultisigTx", params);
+  }
+
+  async revokeMultisigApproval(params: RevokeMultisigApprovalParams): Promise<MultisigActionResult> {
+    return this.rpc("revokeMultisigApproval", params);
+  }
+
+  // ── Confidential pool ─────────────────────────────────────────────────────
+
+  async enableConfidential(
+    params: EnableConfidentialParams,
+  ): Promise<{ status: string; enabled: boolean }> {
+    return this.rpc("enableConfidential", {
+      token: params.token,
+      from: params.from,
+      enable: params.enable ?? true,
+    });
+  }
+
+  async shield(params: ShieldParams): Promise<ConfidentialOpResult> {
+    return this.rpc("shield", {
+      token: params.token,
+      from: params.from,
+      amount: String(params.amount),
+      commitment: params.commitment,
+      dummy_commitment: params.dummyCommitment,
+      proof: params.proof,
+    });
+  }
+
+  async shieldedTransfer(
+    params: ConfidentialTransferParams,
+  ): Promise<ConfidentialOpResult> {
+    return this.rpc("shieldedTransfer", {
+      token: params.token,
+      from: params.from,
+      fee: String(params.fee ?? 0),
+      anchor: params.anchor,
+      nullifiers: params.nullifiers,
+      commitments: params.commitments,
+      proof: params.proof,
+    });
+  }
+
+  async unshield(params: UnshieldParams): Promise<ConfidentialOpResult> {
+    return this.rpc("unshield", {
+      token: params.token,
+      from: params.from,
+      fee: String(params.fee ?? 0),
+      anchor: params.anchor,
+      nullifiers: params.nullifiers,
+      commitments: params.commitments,
+      exit_amount: String(params.exitAmount),
+      to: params.to,
+      proof: params.proof,
+    });
+  }
+
+  /** Upload proof bytes and return their content address. */
+  async submitProof(proof: string): Promise<ProofUploadResult> {
+    return this.rpc("submitProof", { proof });
+  }
+
+  async getPoolInfo(token: string): Promise<ConfidentialPoolInfo> {
+    return this.rpc("getPoolInfo", { token });
+  }
+
+  async getPoolLeaves(
+    token: string,
+    from = 0,
+    limit = 512,
+  ): Promise<{
+    count: number;
+    from: number;
+    leaves: { index: number; commitment: string }[];
+  }> {
+    return this.rpc("getPoolLeaves", { token, from, limit });
+  }
+
+  async getNullifierStatus(
+    token: string,
+    nullifier: string,
+  ): Promise<{ spent: boolean }> {
+    return this.rpc("getNullifierStatus", { token, nullifier });
+  }
+
+  /** Attach ML-KEM note ciphertexts to a published commitment. */
+  async submitNotes(params: {
+    token: string;
+    commitment: string;
+    envelopes: string[];
+  }): Promise<{ status: string; commitment: string; envelopes: number }> {
+    return this.rpc("submitNotes", params);
+  }
+
+  /**
+   * Submit two bound transfer legs as one atomic product (swap or loan). The
+   * caller assembles the legs; both are bound to `product_id` and apply
+   * together or not at all.
+   */
+  async submitProduct(params: {
+    from?: string;
+    product_id: number | string;
+    legs: {
+      token: string;
+      anchor: string;
+      nullifiers: string[];
+      commitments: string[];
+      proof: string;
+    }[];
+  }): Promise<{ status: string; product_id: number; bundle_digest: string }> {
+    return this.rpc("submitProduct", params);
+  }
+
+  /** Fetch a stored product bundle by digest (no amounts are revealed). */
+  async getProduct(digest: string): Promise<{
+    found: boolean;
+    digest?: string;
+    bytes?: number;
+    bundle?: string;
+  }> {
+    return this.rpc("getProduct", { digest });
+  }
+
+  /** Fetch the ciphertext envelopes for one output commitment. */
+  async getNoteCiphertext(commitment: string): Promise<{
+    commitment: string;
+    envelopes: string[];
+  }> {
+    return this.rpc("getNoteCiphertext", { commitment });
+  }
+
+  /** Fetch ciphertext envelopes for up to 16 commitments in one call. */
+  async getNoteCiphertexts(commitments: string[]): Promise<{
+    notes: { commitment: string; envelopes: string[] }[];
+    truncated?: boolean;
+  }> {
+    return this.rpc("getNoteCiphertext", { commitments });
   }
 
   get wsConnected(): boolean {
