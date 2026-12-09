@@ -7,7 +7,7 @@ on:
         description: "npm dist-tag"
         required: true
         type: choice
-        default: next
+        default: latest
         options:
           - next
           - latest
@@ -59,38 +59,31 @@ jobs:
           npm --version
           bun --version
 
-      - name: Install workspace dependencies
-        working-directory: ts
-        run: bun install --frozen-lockfile
+      - name: Install dependencies
+        run: bun install
 
       - name: Override SDK version (optional)
         if: ${{ inputs.package_version != '' }}
-        working-directory: ts/sdk
         env:
           PACKAGE_VERSION: ${{ inputs.package_version }}
         run: |
           node -e '
             const fs = require("fs");
-            const path = "package.json";
-            const pkg = JSON.parse(fs.readFileSync(path, "utf8"));
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
             pkg.version = process.env.PACKAGE_VERSION;
-            fs.writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`);
+            fs.writeFileSync("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
           '
 
       - name: Test SDK
-        working-directory: ts/sdk
         run: bun test
 
       - name: Typecheck SDK
-        working-directory: ts/sdk
         run: bun run typecheck
 
       - name: Build SDK
-        working-directory: ts/sdk
         run: bun run build
 
       - name: Validate tarball contents
-        working-directory: ts/sdk
         run: npm pack --dry-run
 
       - name: Verify trusted-publisher binding
@@ -110,5 +103,4 @@ jobs:
 
       - name: Publish SDK
         if: ${{ !inputs.dry_run }}
-        working-directory: ts/sdk
-        run: npm publish --access public --provenance --tag "${{ inputs.tag }}"
+        run: npm publish --access public --provenance --tag "${{ inputs.tag }}" --ignore-scripts
